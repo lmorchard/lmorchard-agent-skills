@@ -1445,3 +1445,135 @@ def test_distill_session_includes_assistant_notes():
     window = sd.resolve_window(local(2026, 7, 29), date="2026-07-28")
     got = sd.distill_session(t, window, sd.NullVerifier())
     assert got["assistant_notes"] == ["here is what I concluded"]
+
+
+OMP_SESSION_ID = "01a178a7-0f84-751c-8b6b-1ef1b12f93b4"
+
+
+def _omp_records():
+    """A trimmed oh-my-pi session, shaped like ~/.omp/agent/sessions records."""
+    return [
+        {"type": "title", "v": 1, "title": "Add model", "source": "auto"},
+        {
+            "type": "session",
+            "version": 3,
+            "id": OMP_SESSION_ID,
+            "timestamp": "2026-07-28T14:00:00.000Z",
+            "cwd": "/Users/lorchard/devel/mine/llama-wrangler",
+        },
+        {
+            "type": "message",
+            "id": "a1",
+            "timestamp": "2026-07-28T14:00:05.000Z",
+            "message": {
+                "role": "user",
+                "content": [{"type": "text", "text": "add this model to the Makefile"}],
+                "attribution": "user",
+            },
+        },
+        {
+            "type": "custom_message",
+            "customType": "skill-prompt",
+            "content": "[IMPORTANT: User invoked the skill.]\n\n# Long skill body",
+            "details": {"name": "ghflow", "prompt": "/skill:ghflow tackle issue 923"},
+            "attribution": "user",
+            "timestamp": "2026-07-28T14:00:10.000Z",
+        },
+        {
+            "type": "custom_message",
+            "customType": "mid-run-todo-nudge",
+            "content": "harness nudge, not a prompt",
+            "timestamp": "2026-07-28T14:00:20.000Z",
+        },
+        {
+            "type": "message",
+            "id": "a2",
+            "timestamp": "2026-07-28T14:01:00.000Z",
+            "message": {
+                "role": "assistant",
+                "content": [
+                    {"type": "thinking", "thinking": "hmm"},
+                    {
+                        "type": "toolCall",
+                        "id": "c1",
+                        "name": "bash",
+                        "arguments": {
+                            "i": "check",
+                            "command": "cd /tmp/elsewhere && ls",
+                        },
+                    },
+                    {"type": "toolCall", "id": "c2", "name": "read", "arguments": {}},
+                ],
+            },
+        },
+        {
+            "type": "message",
+            "id": "a3",
+            "timestamp": "2026-07-28T14:01:01.000Z",
+            "message": {
+                "role": "toolResult",
+                "toolCallId": "c1",
+                "content": [{"type": "text", "text": "tool output, not a prompt"}],
+            },
+        },
+        {
+            "type": "title_change",
+            "id": "a4",
+            "timestamp": "2026-07-28T14:01:30.000Z",
+            "title": "QWEN: Add Qwen3.5 Model to Makefile",
+            "source": "auto",
+        },
+        {
+            "type": "message",
+            "id": "a5",
+            "timestamp": "2026-07-28T14:02:00.000Z",
+            "message": {
+                "role": "assistant",
+                "content": [{"type": "text", "text": "added a qwen3.5 target"}],
+            },
+        },
+    ]
+
+
+def _write_omp_tree(root):
+    proj = root / "-devel-mine-llama-wrangler"
+    stem = f"2026-07-28T14-00-00-000Z_{OMP_SESSION_ID}"
+    (proj / stem).mkdir(parents=True)
+    lines = [json.dumps(r) for r in _omp_records()]
+    (proj / f"{stem}.jsonl").write_text("\n".join(lines) + "\n")
+    # A subagent transcript nested under the parent session's directory.
+    (proj / stem / "Issue1072Express.jsonl").write_text("\n".join(lines) + "\n")
+    return proj / f"{stem}.jsonl"
+
+
+def test_discover_omp_transcripts_skips_subagents(tmp_path):
+    top = _write_omp_tree(tmp_path)
+    assert sd.discover_omp_transcripts(tmp_path) == [top]
+
+
+def test_omp_session_distills_like_claude_code(tmp_path):
+    top = _write_omp_tree(tmp_path)
+    t = sd.read_transcript(top, sd.normalize_omp_record)
+    window = sd.resolve_window(local(2026, 7, 29), date="2026-07-28")
+    got = sd.distill_session(t, window, sd.NullVerifier())
+
+    assert got["session_id"] == OMP_SESSION_ID
+    assert got["title"] == "QWEN: Add Qwen3.5 Model to Makefile"
+    assert got["cwds"] == ["/Users/lorchard/devel/mine/llama-wrangler"]
+    assert got["project"] == "mine/llama-wrangler"
+    assert got["prompts"] == [
+        "add this model to the Makefile",
+        "/skill:ghflow tackle issue 923",
+    ]
+    assert got["launch"] == "human"
+    assert got["assistant_notes"] == ["added a qwen3.5 target"]
+    assert sd.harvest_dirs(t.records) == ["/tmp/elsewhere"]
+
+
+def test_build_digest_includes_omp_root(tmp_path):
+    _write_omp_tree(tmp_path / "omp")
+    window = sd.resolve_window(local(2026, 7, 29), date="2026-07-28")
+    digest = sd.build_digest(
+        [tmp_path / "empty"], window, sd.NullVerifier(), omp_root=tmp_path / "omp"
+    )
+    assert [s["session_id"] for s in digest["sessions"]] == [OMP_SESSION_ID]

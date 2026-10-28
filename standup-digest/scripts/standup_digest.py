@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Survey Claude Code, Codex, and OpenCode transcripts and emit a structured standup digest.
+"""Survey Claude Code, Codex, OpenCode, and oh-my-pi transcripts and emit a structured standup digest.
 
 Standard library only. Shells out to `git` and `gh`, imports neither.
 """
@@ -126,7 +126,70 @@ def normalize_codex_record(parsed: dict) -> dict:
     return parsed
 
 
-def read_transcript(path: Path) -> Transcript:
+def normalize_omp_record(parsed: dict) -> dict:
+    """Map an oh-my-pi session record onto the Claude Code record shape."""
+    rtype = parsed.get("type")
+    timestamp = parsed.get("timestamp")
+
+    if rtype == "session":
+        return {
+            "type": "ai-title",
+            "sessionId": parsed.get("id"),
+            "cwd": parsed.get("cwd"),
+            "aiTitle": parsed.get("title"),
+            "timestamp": timestamp,
+            "isSidechain": False,
+        }
+
+    if rtype == "title_change":
+        return {
+            "type": "ai-title",
+            "aiTitle": parsed.get("title"),
+            "timestamp": timestamp,
+            "isSidechain": False,
+        }
+
+    # A typed `/skill:name args` arrives as a skill-prompt, not a user message.
+    # Keep what Les typed; the expanded skill body is harness-injected.
+    if rtype == "custom_message" and parsed.get("customType") == "skill-prompt":
+        typed = (parsed.get("details") or {}).get("prompt")
+        return {
+            "type": "user",
+            "timestamp": timestamp,
+            "isSidechain": False,
+            "message": {"content": [{"type": "text", "text": typed or ""}]},
+        }
+
+    message = parsed.get("message")
+    if rtype == "message" and isinstance(message, dict):
+        role = message.get("role")
+        if role in ("user", "assistant"):
+            content = []
+            for block in message.get("content") or []:
+                if not isinstance(block, dict):
+                    continue
+                if block.get("type") == "text" and block.get("text"):
+                    content.append({"type": "text", "text": block["text"]})
+                elif block.get("type") == "toolCall" and block.get("name") == "bash":
+                    # Renamed so _bash_commands can harvest cd/git -C dirs.
+                    content.append(
+                        {
+                            "type": "tool_use",
+                            "name": "Bash",
+                            "input": block.get("arguments") or {},
+                        }
+                    )
+            return {
+                "type": role,
+                "timestamp": timestamp,
+                "isSidechain": False,
+                "message": {"content": content},
+            }
+
+    return parsed
+
+
+def read_transcript(path: Path, normalize=normalize_codex_record) -> Transcript:
     """Parse a JSONL transcript, tolerating partial trailing writes."""
     records: list[dict] = []
     malformed = 0
@@ -141,7 +204,7 @@ def read_transcript(path: Path) -> Transcript:
                 malformed += 1
                 continue
             if isinstance(parsed, dict):
-                records.append(normalize_codex_record(parsed))
+                records.append(normalize(parsed))
             else:
                 malformed += 1
     return Transcript(path=path, records=records, malformed=malformed)
@@ -286,6 +349,15 @@ def discover_transcripts(roots: list[Path]) -> list[Path]:
             root.glob("*/*/*/*.jsonl")
         )  # Codex structure: sessions/YYYY/MM/DD/
     return sorted(p for p in paths if is_session_transcript(p))
+
+
+def discover_omp_transcripts(root: Path) -> list[Path]:
+    """Top-level oh-my-pi sessions: <root>/<project>/<timestamp>_<uuid>.jsonl.
+
+    Subagent transcripts live a level deeper, in a directory named after the
+    parent session, so this glob excludes them by depth.
+    """
+    return sorted(root.glob("*/*.jsonl"))
 
 
 PROMPT_CHAR_LIMIT = 1500
@@ -952,17 +1024,25 @@ SCHEMA_VERSION = 3
 DEFAULT_ROOT = Path.home() / ".claude" / "projects"
 
 
-def build_digest(roots: list[Path], window: Window, verifier) -> dict:
+def build_digest(
+    roots: list[Path], window: Window, verifier, omp_root: Path | None = None
+) -> dict:
     sessions: list[dict] = []
     malformed = 0
     dropped = 0
     warnings: list[str] = []
     harvested: dict[str, None] = {}
 
+    sources = [(path, normalize_codex_record) for path in discover_transcripts(roots)]
+    if omp_root is not None:
+        sources += [
+            (path, normalize_omp_record) for path in discover_omp_transcripts(omp_root)
+        ]
+
     transcripts = []
-    for path in discover_transcripts(roots):
+    for path, normalize in sources:
         try:
-            transcripts.append(read_transcript(path))
+            transcripts.append(read_transcript(path, normalize))
         except OSError as err:
             warnings.append(f"unreadable transcript {path}: {err}")
             continue
@@ -1141,7 +1221,7 @@ def format_llm(data: dict) -> str:
 def main(argv: list[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(
-        description="Emit a structured digest of recent Claude Code, Codex, and OpenCode sessions."
+        description="Emit a structured digest of recent Claude Code, Codex, OpenCode, and oh-my-pi sessions."
     )
     parser.add_argument("--date", help="a single calendar day, YYYY-MM-DD")
     parser.add_argument("--since", help="window start, YYYY-MM-DD")
@@ -1169,12 +1249,14 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.root:
         roots = [Path(args.root)]
+        omp_root = None
     else:
         roots = [
             Path.home() / ".claude" / "projects",
             Path.home() / ".codex" / "sessions",
         ]
-    digest = build_digest(roots, window, verifier)
+        omp_root = Path.home() / ".omp" / "agent" / "sessions"
+    digest = build_digest(roots, window, verifier, omp_root)
     if args.format == "llm":
         payload = format_llm(digest)
     else:
