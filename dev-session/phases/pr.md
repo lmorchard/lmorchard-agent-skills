@@ -78,7 +78,7 @@ Self-review, squash, push, open a PR, and run the Copilot review cycle.
 
 13. **Squash again and force-push** with `--force-with-lease` (refuses if remote has commits you haven't fetched, preventing silent overwrites of work pushed from another machine). Before squashing, re-run step 4's origin/main check — main may have advanced during the Copilot poll-and-fix cycle too. Record the current squash commit's SHA *before* `git reset --soft origin/main`, then reuse its message with `git commit -C <sha>`. A reflog shorthand like `ORIG_HEAD@{0}` can fail after the reset and leave you on `origin/main` with everything staged.
 
-14. **Report** the PR URL, what was fixed, and what was skipped (with brief reasoning).
+14. **Report** the PR URL, what was fixed, and what was skipped (with brief reasoning). **If an automated review is still pending, say so plainly in the handoff: "Copilot hasn't reviewed yet. Wait about N minutes before merging."** A user who reads "PR open" as "ready to merge" can merge before the review lands, and then valid comments need a follow-up PR and a second deploy.
 
 ## When to skip
 
