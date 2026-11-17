@@ -9,9 +9,9 @@ Full express dev session — interactive brainstorm, then autonomous through PR 
 
 ## Outputs
 
-- All artifacts produced by the orchestrated phases: branch + worktree, session directory, `research.md`, `spec.md`, `plan.md`, code changes, commits, opened PR with Copilot review addressed
+- All artifacts produced by the orchestrated phases: branch + worktree, session directory, `research.md`, `spec.md`, `plan.md`, code changes, commits, and an opened PR. On Mozilla repos, Copilot's review is addressed too.
 - PR URL — the primary consumable output, reported at the end
-- Summary of what was fixed and what was skipped during the Copilot cycle
+- Summary of what was fixed and what was skipped: from the adversarial pass, and from the Copilot cycle when it ran
 
 ## Phase 0: Complexity check
 
@@ -51,7 +51,7 @@ Print a brief status line at each transition. Run each phase file in sequence, w
 | 3c. Execute | `phases/execute.md` | Skip per-phase manual pauses — they happen at 3d |
 | 3d. Branch self-review | `phases/pr.md` step 2, including its fresh-subagent adversarial pass | Catches issues Copilot misses (and vice versa) |
 | 3e. Squash and PR | `phases/pr.md` steps 3–6 | Use `references/pr-body-template.md` for the body; project-board hook runs here if configured |
-| 3f. Copilot review cycle | `phases/pr.md` steps 7–12 | Always run — do not wait for user confirmation |
+| 3f. Copilot review cycle | `phases/pr.md` steps 7–12 | **Mozilla repos only** (see `pr.md` step 9). There, run it without waiting for confirmation. On personal repos, open the PR (step 7) and skip 9–12. |
 
 ## When to break out of autonomous mode
 

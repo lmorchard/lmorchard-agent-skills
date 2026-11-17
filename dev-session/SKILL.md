@@ -17,7 +17,7 @@ Parse the first argument and read ONLY the matching phase file. Ignore the other
 | `brainstorm` | `phases/brainstorm.md` | Brainstorm a spec interactively (with codebase research substep) |
 | `plan` | `phases/plan.md` | Write an implementation plan from the spec |
 | `execute` | `phases/execute.md` | Execute the plan phase-by-phase with verification |
-| `pr` | `phases/pr.md` | Self-review, squash, push, open PR, run Copilot review |
+| `pr` | `phases/pr.md` | Self-review, squash, push, open PR, and on Mozilla repos a Copilot review |
 | `file` | `phases/file.md` | File the spec as a GitHub issue and stop (queue for later or parallel express) |
 | `retro` | `phases/retro.md` | End the session with a learning-focused retrospective |
 | `express` | `phases/express.md` | Interactive brainstorm → autonomous execution through PR |

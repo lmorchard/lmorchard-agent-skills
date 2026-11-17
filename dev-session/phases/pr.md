@@ -1,6 +1,6 @@
 # pr
 
-Self-review, squash, push, open a PR, and run the Copilot review cycle.
+Self-review, squash, push, open a PR, and run the Copilot review cycle, on Mozilla repos only (see step 9).
 
 ## Inputs
 
@@ -12,7 +12,7 @@ Self-review, squash, push, open a PR, and run the Copilot review cycle.
 
 - Squashed branch pushed to remote
 - Open PR with structured body, `Closes #N` references, and links to spec/plan
-- Copilot review requested and worthwhile comments addressed
+- On Mozilla repos, or when asked: a Copilot review requested, and worthwhile comments addressed
 - Final squashed commit force-pushed (`--force-with-lease`)
 - PR URL reported, with summary of what was fixed and what was skipped
 
@@ -57,7 +57,8 @@ Self-review, squash, push, open a PR, and run the Copilot review cycle.
 
 8. **Project board hook.** If a GitHub Project is configured (see `references/github-projects.md`), move each issue referenced via `Closes #N` to the configured `in_review` column. Skip silently if not configured.
 
-9. **Request a Copilot review:**
+9. **Request a Copilot review: only on Mozilla repositories, or when the user asks for one.**
+   Copilot reviews run on tokens Mozilla pays for, and Les has been asked to curb their use on non-Mozilla projects. On a personal repo, skip steps 9–12 entirely. Rely on step 2's self-review and adversarial pass, and on the user's review, and say in the handoff that no Copilot review was requested. Check project memory too: a repo may record its own rule.
    ```
    gh pr edit <number> --add-reviewer copilot-pull-request-reviewer
    ```
