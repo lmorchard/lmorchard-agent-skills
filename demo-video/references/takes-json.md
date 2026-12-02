@@ -12,16 +12,18 @@ The edit list and every tuning value. `stitch.py` and `narration.py` read it. Ti
 | `audio` | Voice cleanup and loudness (below) |
 | `narration` | Narration split tuning (below) |
 | `pip` | Camera inset (below) |
+| `talking_head` | `{frame, box}`: talking-head beats show the camera inside `box` `[x, y, w, h]` of the `frame` image (`assets/decor/frame.png`). Leave it out for full frame |
 | `music` | Music bed (below). Leave it out for no music |
 | `shots` | The video, in order |
 
 ## Shots
 
-A shot is one beat: `{beat_id, slot_type, segments, fade_in?, fade_out?, crossfade?}`.
+A shot is one beat: `{beat_id, slot_type, segments, fade_in?, fade_out?, crossfade?, tag?}`.
 
 - `slot_type`: `title`, `talking_head_full` (camera full frame), or `pip_*` (screen with a circle camera inset).
 - `fade_in` / `fade_out`: fade from or to black, picture and sound. A `fade_out` starts `timing.end_live` after the shot's last word, on a frozen last frame.
 - `crossfade`: a dissolve with blended sound at each paragraph join. Use 0.3 on talking-head beats and PIP beats.
+- `tag`: `{image, start: 1.0, duration: 5.0, fade: 0.4, slide: 60}`. A full-frame transparent image (the name tag, `assets/decor/tag.png`) that slides in from the left on the shot's first group, `start` seconds in.
 
 ## Segments
 
@@ -84,6 +86,7 @@ The chain is: denoise → compress → one fixed gain to `loudness` → limiter 
 | `hold_opacity` | 0.3 | During a long hold after the voice |
 | `fade` | 0.4 | Fade time |
 | `dip_min` | 2.0 | Dim to `hold_opacity` only if the picture runs this long past the voice. Shorter gaps stay live and crossfade |
+| `ring`, `ring_pad` | none, 0 | An image under the circle (`assets/decor/ring.png`, a square `size + 2 * ring_pad` wide). It fades with the camera. Use `ring_pad` 24 with the template |
 
 ## music
 

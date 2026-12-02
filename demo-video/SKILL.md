@@ -17,12 +17,13 @@ Scripts live in `scripts/` next to this file. Below, `$SKILL` means this skill's
 | 2. Terminal clips | `vhs tapes/<clip>.tape` | `captures/screen-*.mp4` |
 | 3. Page scrolls | `node $SKILL/scripts/record-pages.mjs [--theme dark]` | `captures/*.mp4`, from `pages.json` |
 | 4. Title or lead-out card | `node $SKILL/scripts/record-html.mjs assets/title-card.html captures/title-card.mp4 6` | an animated HTML card as video |
+| 4b. Decorations | edit `assets/decor.html`, then `node $SKILL/scripts/record-decor.mjs` | `assets/decor/{ring,frame,tag}.png`: the camera ring, the talking-head frame, the name tag (see `pip.ring`, `talking_head`, a shot's `tag`) |
 | 5. Edit list | `takes/takes.json` (edit by hand) | Shots, segments, cues, and every tuning value |
 | 6. Cue check | `make check`; after a script edit `make sync`, then `make sync-write` | cues in step with `beats.md` |
 | 7. Animatic | `make animatic` (`stitch.py --no-narration`) | a picture-only preview timed from word counts |
 | 8. Narration take | `make prompter`, then the human records one continuous file (OBS) | `captures/<take>.mkv` |
 | 9. Split the take | `make split TAKE="captures/<take>.mkv"` (`narration.py`) | `narration/map.json`, with a report |
-| 10. Preview | `make preview` (`stitch.py`) | `out/preview-NN.mp4`, with a report |
+| 10. Preview | `make preview` (`stitch.py`) | `out/preview-NN.mp4`, with a report; with a take, captions from the `beats.md` text: `out/preview-NN.srt`, `.vtt`, and a soft subtitle track in the `.mp4` (`captions.py`). Never burned in. Google Drive and Slack ignore the track: upload the `.srt` to Drive |
 
 The project `Makefile` (from `init.sh`) wraps the Python scripts. `make help` lists the commands.
 

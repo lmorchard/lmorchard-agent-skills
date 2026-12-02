@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Video decorations</title>
+<!-- Decorations for stitch.py, rendered to transparent PNGs by
+     scripts/record-decor.mjs (assets/decor/<name>.png). Each #hash is one PNG:
+       #ring   the circle camera's ring, a square of pip.size + 2 * PAD (360 + 48)
+       #frame  the talking-head background, 1920x1080; the camera goes in .box
+       #tag    the name tag, 1920x1080 transparent; stitch slides it in
+     If you move .box, copy its numbers to takes.json "talking_head": {"box": ...}.
+     Colours are the title card's tokens. -->
+<style>
+  :root {
+    --background: rgb(21 20 26); --foreground: rgb(241 231 248);
+    --card: rgb(35 34 43); --muted: rgb(181 174 167);
+    --brand: rgb(157 74 255); --border: rgb(88 84 104);
+    --shadow: rgb(241 231 248 / .6);
+    --orange: rgb(255 102 0); --pink: rgb(251 40 114); --success: rgb(0 210 48);
+    --bar: linear-gradient(to right, var(--brand) 33.33%, var(--orange) 33.33% 66.66%, var(--pink) 66.66%);
+  }
+  html, body { margin: 0; background: transparent; }
+  section { display: none; position: relative; }
+  section:target { display: block; }
+
+  /* ring: a 6px band just outside the camera circle (radius 180), with a soft shadow */
+  #ring { width: 408px; height: 408px; }
+  #ring i {
+    position: absolute; left: 18px; top: 18px; width: 372px; height: 372px; border-radius: 50%;
+    background: conic-gradient(from 200deg, var(--brand), var(--orange), var(--pink), var(--brand));
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+    filter: drop-shadow(0 4px 8px rgb(0 0 0 / .5));
+  }
+
+  #frame { width: 1920px; height: 1080px; background: var(--background); overflow: hidden; }
+  #frame::before {
+    content: ""; position: absolute; inset: 0; opacity: .14;
+    background-image: linear-gradient(var(--border) 1px, transparent 1px),
+                      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+  #frame .box {
+    position: absolute; left: 144px; top: 72px; width: 1632px; height: 918px; background: #000;
+    box-shadow: 0 0 0 2px var(--border), 10px 10px 0 2px var(--shadow);
+  }
+  #frame .bar { position: absolute; left: 144px; top: 1012px; width: 216px; height: 10px; background: var(--bar); }
+
+  #tag { width: 1920px; height: 1080px; }
+  #tag .card {
+    position: absolute; left: 96px; top: 800px; padding: 22px 30px 20px;
+    background: var(--card); border: 2px solid var(--border); box-shadow: 6px 6px 0 var(--shadow);
+    font: 600 46px/1.1 ui-sans-serif, system-ui, sans-serif; color: var(--foreground);
+  }
+  #tag .card::before { content: ""; position: absolute; left: -2px; top: -12px; width: 216px; height: 10px; background: var(--bar); }
+  #tag small {
+    display: block; margin-top: 10px; font: 500 24px/1 ui-monospace, 'SF Mono', monospace;
+    color: var(--muted); letter-spacing: .06em; text-transform: uppercase;
+  }
+  #tag small b { color: var(--success); }
+</style>
+</head>
+<body>
+  <section id="ring"><i></i></section>
+  <section id="frame"><div class="box"></div><div class="bar"></div></section>
+  <section id="tag"><div class="card">Your Name<small><b>●</b> Team · Project</small></div></section>
+</body>
+</html>

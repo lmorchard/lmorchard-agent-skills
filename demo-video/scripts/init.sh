@@ -16,6 +16,7 @@ copy beats.md beats.md
 copy Makefile Makefile
 copy takes.json takes/takes.json
 copy pages.json pages.json
+copy decor.html assets/decor.html
 copy env.sh env.sh
 copy gitignore .gitignore
 copy assets/title-card.html assets/title-card.html

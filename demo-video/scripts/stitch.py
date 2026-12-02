@@ -17,9 +17,13 @@ paragraph keeps its "duration". The cues are checked against beats.md first (cue
 
 PIP beats get a circle camera inset from the narration recording ("pip" in
 takes.json: crop, size, margin, hold_opacity, fade). Between paragraphs its last
-frame holds at hold_opacity. Talking-head segments show the camera full frame.
+frame holds at hold_opacity; "pip.ring" puts an image under the circle. Talking-head
+segments show the camera full frame, or inside "talking_head" {frame, box}. A shot's
+"tag" slides a transparent image in on its first group (the name tag).
 Writes out/preview-NN.mp4 (or out/<beat>-NN.mp4, a new number each build) and prints, per group, voice length,
 fixed picture length and hold, so a picture that runs longer than the voice shows up.
+With a narration take, it also writes captions from the beats.md text: out/<name>.srt,
+out/<name>.vtt, and a soft subtitle track inside the .mp4 (captions.py).
 """
 
 import argparse
@@ -30,6 +34,7 @@ import tempfile
 from pathlib import Path
 
 import beatsheet
+import captions
 import cues
 
 ROOT = Path.cwd()  # the project folder; main() sets it
@@ -141,6 +146,39 @@ def render(seg, dur, ctx, dest):
     if seg.get("talking_head") and narr and narr["video"]:
         live = min(dur, narr["live"])  # then freeze, so a shot's end hold is still
         pre = f"trim=duration={live:.3f},tpad=stop_mode=clone:stop_duration={dur - live + 0.1:.3f},"
+        frame = ctx.get("frame")
+        if frame:
+            # The camera, scaled into the frame image's box (takes.json "talking_head").
+            bx, by, bw, bh = frame["box"]
+            run(
+                [
+                    "-framerate",
+                    str(fps),
+                    "-loop",
+                    "1",
+                    "-i",
+                    str(ROOT / frame["frame"]),
+                    "-ss",
+                    f"{narr['in']:.3f}",
+                    "-i",
+                    str(narr["file"]),
+                    "-filter_complex",
+                    f"[1:v]{pre}scale={bw}:{bh},fps={fps}[c];"
+                    f"[0:v]scale={w}:{h},fps={fps}[b];"
+                    f"[b][c]overlay={bx}:{by}:shortest=1,format=yuv420p",
+                    "-an",
+                    "-c:v",
+                    "libx264",
+                    "-crf",
+                    "20",
+                    "-preset",
+                    "veryfast",
+                    "-t",
+                    f"{dur:.3f}",
+                    str(dest),
+                ]
+            )
+            return
         run(
             [
                 "-ss",
@@ -240,11 +278,17 @@ def pip_filter(pip, voice, total, first, last, dip, fade_in):
     if dip:
         full += f",fade=t=out:st={voice:.3f}:d={f}:alpha=1"
     live = voice if dip else total
-    pos = f"x=W-w-{m}:y=H-h-{m}"
+    # A ring (input 3, a square image wider than the circle) sits under the circle, so
+    # it fades with it. Its extra width each side moves the inset by the same amount.
+    pad = pip.get("ring_pad", 0) if pip.get("ring") else 0
+    pos = f"x=W-w-{m - pad}:y=H-h-{m - pad}"
+    circle = "[c][m]alphamerge"
+    if pad:
+        circle += f"[cm];[3:v]format=rgba[r];[r][cm]overlay={pad}:{pad}"
     return (
         f"[1:v]crop={cw}:{ch}:{cx}:{cy},scale={size}:{size},fps=60,"
         f"tpad=stop_mode=clone:stop_duration={max(0.0, total - live) + 0.5:.3f},format=rgba[c];"
-        f"[2:v]format=gray,scale={size}:{size}[m];[c][m]alphamerge,split[h0][f0];"
+        f"[2:v]format=gray,scale={size}:{size}[m];{circle},split[h0][f0];"
         f"{half}[half];{full}[full];[0:v][half]overlay={pos}:eof_action=repeat[t1];[t1][full]overlay={pos}:eof_action=repeat[v]"
     )
 
@@ -452,7 +496,7 @@ def main():
         )
 
     # The beat sheet: check the cues, and estimate voice time for paragraphs with no take.
-    est = {}
+    est, texts = {}, {}
     if (ROOT / "beats.md").exists():
         _, paras = beatsheet.parse(ROOT / "beats.md")
         errors, warnings = cues.problems(ROOT, takes, paras)
@@ -464,6 +508,7 @@ def main():
             print("(run cues.py check, or cues.py sync after a script edit)")
         rate = cues.wpm(takes)
         est = {p["id"]: cues.estimate(p["text"], rate) for p in paras}
+        texts = {p["id"]: p["text"] for p in paras}
 
     pip_cfg = {**PIP_DEFAULTS, **takes.get("pip", {})}
     out_dir = ROOT / "out"
@@ -476,6 +521,7 @@ def main():
             [],
             0.0,
         )  # narration spans on the output timeline, for music ducking
+        caps = []  # (start, end, text) on the output timeline
         mask = tmp / "mask.png"
         circle_mask(pip_cfg["size"], mask)
         for shot in shots:
@@ -522,7 +568,15 @@ def main():
                     if p
                     else None
                 )
-                ctx = {"fps": fps, "w": w, "h": h, "theme": a.theme, "narr": narr}
+                ctx = {
+                    "fps": fps,
+                    "w": w,
+                    "h": h,
+                    "theme": a.theme,
+                    "narr": narr,
+                    "frame": takes.get("talking_head", {}).get("frame")
+                    and takes["talking_head"],
+                }
                 vids = []
                 for seg in g["segments"]:
                     dur = hold if seg.get("stretch") else fixed_length(seg)
@@ -591,12 +645,46 @@ def main():
                         "-i",
                         str(mask),
                     ]
+                    if pip_cfg.get("ring"):
+                        args += [
+                            "-framerate",
+                            str(fps),
+                            "-loop",
+                            "1",
+                            "-t",
+                            f"{total + 0.5:.3f}",
+                            "-i",
+                            str(ROOT / pip_cfg["ring"]),
+                        ]
                     vfilter = pip_filter(
                         pip_cfg, voice, total, gi == 0, gi == len(gs) - 1, dip, prev_dip
                     )
                     prev_dip = dip
                 else:
                     vfilter = "[0:v]null[v]"
+                # A shot's "tag" (a full-frame transparent image) slides in on its first group.
+                tag = shot.get("tag") if gi == 0 else None
+                if tag:
+                    k = args.count("-i")
+                    st, d = tag.get("start", 1.0), tag.get("duration", 5.0)
+                    f, sl = tag.get("fade", 0.4), tag.get("slide", 60)
+                    args += [
+                        "-framerate",
+                        str(fps),
+                        "-loop",
+                        "1",
+                        "-t",
+                        f"{total:.3f}",
+                        "-i",
+                        str(ROOT / tag["image"]),
+                    ]
+                    move = f"-{sl}*max(0\\,min(1\\,1-(t-{st})/{f}))"
+                    vfilter = (
+                        vfilter[:-3]
+                        + f"[v1];[{k}:v]format=rgba,fade=t=in:st={st}:d={f}:alpha=1,"
+                        f"fade=t=out:st={st + d - f:.3f}:d={f}:alpha=1[tg];"
+                        f"[v1][tg]overlay=x='{move}':y=0:eval=frame:eof_action=pass[v]"
+                    )
                 # Shot fades: "fade_in" on a shot's first group, "fade_out" on its last.
                 fades = []
                 if gi == 0 and shot.get("fade_in"):
@@ -656,6 +744,10 @@ def main():
                 )
                 if p:
                     spans.append((g_start, g_start + voice))
+                    if g["cue"] in texts:
+                        caps += captions.timed(
+                            texts[g["cue"]], p.get("words"), p["in"], g_start, voice
+                        )
                 shot_parts.append((part, total))
             parts.append(join_shot(shot, shot_parts, tmp, n))
             clock += sum(t for _, t in shot_parts) - (len(shot_parts) - 1) * (
@@ -685,6 +777,8 @@ def main():
                 ]
             )
             print(f"{out}  {length(out):.1f}s")
+            if caps:
+                print(f"{captions.finish(out, caps)}  {len(caps)} captions, also .vtt")
         else:
             joined = tmp / "joined.mp4"
             run(
@@ -713,6 +807,8 @@ def main():
                 f"{out}  {length(out):.1f}s  loudness {before:.1f} -> {LOUDNESS:.0f} LUFS"
                 f"{'  + music' if music and not a.no_music else ''}"
             )
+            if caps:
+                print(f"{captions.finish(out, caps)}  {len(caps)} captions, also .vtt")
 
 
 if __name__ == "__main__":

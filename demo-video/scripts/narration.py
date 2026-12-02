@@ -306,7 +306,8 @@ def main():
         )
     recording = Path(a.recording).resolve()
     paras = paragraphs()
-    units = phrases(transcribe(recording))
+    words = transcribe(recording)
+    units = phrases(words)
     assign = align(units, paras)
     pauses = silences(recording)
 
@@ -393,6 +394,14 @@ def main():
             r["out"] = round(
                 min(len(levels) * 0.05, (tail[-1][-1] + 1) * 0.05 + 0.25), 2
             )
+
+    # Word times inside each take, for captions (stitch.py times the script text by them).
+    for r in result.values():
+        r["words"] = [
+            [w["t0"], w["t1"], w["text"]]
+            for w in words
+            if r["in"] <= w["t0"] < r["out"]
+        ]
 
     unmatched = [u["text"] for u, a in zip(units, assign) if a is None]
     (OUT / "map.json").write_text(
