@@ -4,6 +4,15 @@ A collection of skills for Claude Code and Claude.ai that extend Claude's capabi
 
 ## Available Skills
 
+### demo-video
+
+Make a narrated demo video from terminal runs (VHS), scripted web page scrolls
+(Playwright), HTML title cards and one continuous talking-head take. Scripts split
+the narration by paragraph (whisper.cpp) and stitch a timed preview with a circle
+camera inset, crossfades, voice cleanup, loudness and music (ffmpeg).
+
+[Skill instructions](demo-video/SKILL.md)
+
 ### how
 
 Explain a codebase or subsystem with source-backed execution flow, data ownership,

@@ -1,0 +1,9 @@
+{
+  "name": "demo-video-scripts",
+  "private": true,
+  "type": "module",
+  "description": "Capture tools for the demo-video skill. Run `npm ci` here once.",
+  "dependencies": {
+    "playwright": "1.49.1"
+  }
+}

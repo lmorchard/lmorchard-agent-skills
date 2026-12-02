@@ -1,0 +1,37 @@
+# Traps
+
+Each entry cost a round trip on the first video (December 2026 standup demo). The fixes are in the scripts. Do not undo them.
+
+## Process
+
+- **Narration before the captures were final.** Les recorded narration that did not match later captures, and had to record again. Lock the script and every capture first (SKILL.md, "Order of work").
+- **A command that only fails on camera.** Rehearse each terminal command once before you write its tape. Then the tape renders the second run.
+- **Two runs that share a resource.** A tape runs the real command. If another run uses the same resource (a port, a slot, a lock), the two runs collide.
+- **Tools that go quiet under an agent.** Some tools (Firefox's `mach`) check the `CLAUDECODE` env var and print less. Unset it in `env.sh`.
+- **A stale video in the player.** VLC and QuickTime keep the old file open after a rebuild. That is why each build gets a new number.
+- **"Still quiet" while the file measures right.** Check the player's own volume and the output device before you change the mix.
+
+## Narration split
+
+- **whisper word times run 1–5 s late,** and often put the first word at 0.0. Snap cuts to measured pauses, never to word times.
+- **Peak-based silence detection misses room tone.** ffmpeg `silencedetect` judges peaks. Use RMS in 50 ms windows: floor = 10th percentile, quiet = floor + `quiet_db`.
+- **Clicks split pauses.** A mouse click or OBS mute splits a pause into short parts. Merge in two passes: gaps under 0.3 s, then blips under 0.6 s between pauses of 1 s or more.
+- **The first and last paragraphs have no neighbour.** The first included 2.3 s of silence. The last included trackball noise, then a fix cut "Thanks" short. Search for speech runs, bridge dips of 0.1 s or less inside a word, and ignore runs under 0.2 s (clicks).
+- **A re-read with no gap.** whisper can show no pause before a re-read. Compare each phrase with the first take's opening too: a near-exact repeat (≥ 0.8) counts as a restart.
+
+## Video
+
+- **Playwright records at CSS size.** A 1280 viewport in a 1920 video leaves a grey border. Use a full-size viewport and CSS zoom.
+- **A one-frame blink at every join.** ffmpeg image inputs loop at 25 fps and end early. Set `-framerate`, run the mask and the held frame 0.5 s past the end, and use `eof_action=repeat`.
+- **A frozen face at the end.** A long freeze shows whatever expression the speaker had. The final fade starts `end_live` after the last word.
+- **The PIP dims and rises between every paragraph.** Les found this distracting. Stay live and crossfade for short gaps. Dim only for holds of `dip_min` or more.
+- **PIP opacity under 100% read badly.** Les asked for 90%, then went back to 100%.
+
+## Audio
+
+- **Home recordings are quiet.** They come in around -28 to -35 LUFS, and online video sits near -14 LUFS. The audio chain always normalizes.
+- **`loudnorm` ramps up.** If the gain is large, `loudnorm` falls back to dynamic mode, which starts quiet and gets loud over the first seconds. Use one fixed gain plus `alimiter`.
+- **Denoise after compression raises the noise.** Denoise first.
+- **`afftdn nr=12` sounds watery under the voice.** `nr=6` plus a gentle `agate` (range -12 dB) did not.
+- **Music masks speech.** Even 10 dB under the voice, music masked it. A sidechain-compressor duck was too weak. Les preferred no ducking, with subtle music (`level_db` -16 on a -18 LUFS track). Ducking from the paragraph spans (`duck_db`) works if you need it.
+- **More mixer gain is better than more digital gain.** Raising the mic gain gave 5 dB more distance between speech and room noise.

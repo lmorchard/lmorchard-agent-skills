@@ -39,3 +39,6 @@ test-output/
 
 # Superpowers orchestration scratch (ledgers, briefs, per-task reports)
 .superpowers/
+
+# Node installs for skill scripts
+node_modules/

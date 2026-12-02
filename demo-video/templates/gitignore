@@ -1,0 +1,6 @@
+# Large media: kept on disk, not in history. Pin a cut with a tag and out/pin-<tag>.mp4.
+captures/
+out/
+node_modules/
+__pycache__/
+.DS_Store

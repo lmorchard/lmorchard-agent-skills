@@ -1,0 +1,52 @@
+{
+  "fps": 60,
+  "resolution": [1920, 1080],
+  "theme": "dark",
+  "timing": { "tail": 0.6, "end_live": 0.2, "min_hold": 0.5, "slate": "0x1e1e2e" },
+  "audio": {
+    "loudness": -14,
+    "denoise": "highpass=f=80,afftdn=nr=6:nf=-55:tn=1,agate=threshold=0.004:range=0.25:ratio=3:attack=10:release=250",
+    "compress": "acompressor=threshold=-30dB:ratio=3:attack=5:release=120:makeup=1"
+  },
+  "narration": { "unit_gap": 0.35, "restart_gap": 0.8, "quiet_db": 12, "min_pause": 0.35 },
+  "pip": { "crop": [840, 840, 440, 240], "size": 360, "margin": 40, "opacity": 1.0, "hold_opacity": 0.3, "fade": 0.4, "dip_min": 2.0 },
+  "music": {
+    "file": "assets/music/track.mp3",
+    "credit": "Track by Artist (source URL)",
+    "level_db": -16, "duck_db": 0, "duck_ramp": 0.4, "fade_in": 1.5, "fade_out": 4.0
+  },
+  "shots": [
+    {
+      "beat_id": "00-title",
+      "slot_type": "title",
+      "fade_out": 0.8,
+      "segments": [{ "source": "captures/title-card.mp4", "in": 0, "out": 5.7 }]
+    },
+    {
+      "beat_id": "01-problem",
+      "slot_type": "talking_head_full",
+      "fade_in": 0.8,
+      "crossfade": 0.3,
+      "segments": [
+        { "cue": "1.1", "talking_head": true, "stretch": true, "duration": 10 },
+        { "cue": "1.2", "talking_head": true, "stretch": true, "duration": 10 }
+      ]
+    },
+    {
+      "beat_id": "02-tool",
+      "slot_type": "pip_screen",
+      "crossfade": 0.3,
+      "segments": [
+        { "cue": "2.1", "source": "captures/screen-02a.mp4", "in": 0, "out": 8, "speed": 1.5 },
+        { "source": "captures/screen-02a.mp4", "freeze_at": 7.9, "stretch": true, "duration": 3 }
+      ]
+    },
+    {
+      "beat_id": "03-wrap",
+      "slot_type": "talking_head_full",
+      "crossfade": 0.3,
+      "fade_out": 1.5,
+      "segments": [{ "cue": "3.1", "talking_head": true, "stretch": true, "duration": 10 }]
+    }
+  ]
+}

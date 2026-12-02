@@ -1,0 +1,16 @@
+{
+  "viewport": [1920, 1080],
+  "zoom": 1.5,
+  "shots": [
+    {
+      "name": "report",
+      "out": "screen-02b-report{theme}.mp4",
+      "url": "path/to/page.html",
+      "steps": [
+        { "hold": 2500 },
+        { "to": "h2:text(\"Results\")", "ms": 1800, "hold": 4000 },
+        { "to": "text=the sentence to land on", "ms": 1500, "hold": 6000, "offset": 0.35 }
+      ]
+    }
+  ]
+}
