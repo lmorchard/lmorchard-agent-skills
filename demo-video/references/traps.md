@@ -19,10 +19,12 @@ Each entry cost a round trip on the first video (December 2026 standup demo). Th
 - **Peak-based silence detection misses room tone.** ffmpeg `silencedetect` judges peaks. Use RMS in 50 ms windows: floor = 10th percentile, quiet = floor + `quiet_db`.
 - **Clicks split pauses.** A mouse click or OBS mute splits a pause into short parts. Merge in two passes: gaps under 0.3 s, then blips under 0.6 s between pauses of 1 s or more.
 - **The first and last paragraphs have no neighbour.** The first included 2.3 s of silence. The last included trackball noise, then a fix cut "Thanks" short. Search for speech runs, bridge dips of 0.1 s or less inside a word, and ignore runs under 0.2 s (clicks).
+- **The teleprompter key press reads as the first word.** Space at the start of the take made a short burst of sound, and 1.1 started 1.7 s early (a long pause after the title). Speech holds its level for 3 windows in a row (0.15 s) at speech peak; a key press has single, separate spikes.
 - **A re-read with no gap.** whisper can show no pause before a re-read. Compare each phrase with the first take's opening too: a near-exact repeat (≥ 0.8) counts as a restart.
 
 ## Video
 
+- **Playwright clips start on a white frame.** The video starts with the blank page, before `goto`. On a dark page it flashes at the cut. `record-pages.mjs` cuts off the time before the page loaded. For an older clip, start its segment at `"in": 0.05`.
 - **Playwright records at CSS size.** A 1280 viewport in a 1920 video leaves a grey border. Use a full-size viewport and CSS zoom.
 - **A one-frame blink at every join.** ffmpeg image inputs loop at 25 fps and end early. Set `-framerate`, run the mask and the held frame 0.5 s past the end, and use `eof_action=repeat`.
 - **A frozen face at the end.** A long freeze shows whatever expression the speaker had. The final fade starts `end_live` after the last word.

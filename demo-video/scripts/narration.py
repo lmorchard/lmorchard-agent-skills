@@ -374,10 +374,13 @@ def main():
                     runs[-1].append(k)
                 else:
                     runs.append([k])
+        # Speech holds its level: 3 windows in a row (0.15 s) at speech peak. A key
+        # press (starting the teleprompter) has single, separate spikes.
+        loud = [lv > floor + S["speech_peak_db"] for lv in levels]
         speech = [
             run
             for run in runs
-            if max(levels[k] for k in run) > floor + S["speech_peak_db"]
+            if any(loud[k] and loud[k + 1] and loud[k + 2] for k in run[:-2])
         ]
         r = result[min(spans, key=lambda k: spans[k][0])]
         # A run shorter than 0.2 s is a click (starting the recording), not a word.

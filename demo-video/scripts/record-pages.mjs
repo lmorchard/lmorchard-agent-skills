@@ -75,9 +75,12 @@ for (const shot of spec.shots.filter((s) => !opt.only || s.name === opt.only)) {
   const dir = mkdtempSync(join(tmpdir(), 'rec-'));
   const context = await browser.newContext({ viewport: VIEW, colorScheme: scheme, recordVideo: { dir, size: VIEW } });
   const page = await context.newPage();
+  const t0 = Date.now(); // the video starts with the page: a white blank, then loading
   await page.goto(pageUrl(shot.url));
   await page.waitForLoadState('networkidle');
   await page.evaluate((z) => { document.documentElement.style.zoom = String(z); }, shot.zoom ?? zoom);
+  await page.waitForTimeout(100); // let the zoomed page paint
+  const lead = (Date.now() - t0) / 1000; // cut this off: the clip starts on the loaded page
   for (const step of shot.steps) {
     if (step.to) await scrollTo(page, step.to, step.ms ?? 1500, step.offset);
     await page.waitForTimeout(step.hold ?? 0);
@@ -85,7 +88,7 @@ for (const shot of spec.shots.filter((s) => !opt.only || s.name === opt.only)) {
   await context.close(); // finishes the video file
   const webm = join(dir, readdirSync(dir).find((f) => f.endsWith('.webm')));
   const out = join(captures, shot.out.replace('{theme}', scheme === 'dark' ? '-dark' : ''));
-  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', webm, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-r', '30', '-crf', '18', out]);
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', webm, '-ss', lead.toFixed(2), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-r', '30', '-crf', '18', out]);
   rmSync(dir, { recursive: true });
   console.log(out);
 }
