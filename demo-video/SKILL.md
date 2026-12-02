@@ -18,9 +18,13 @@ Scripts live in `scripts/` next to this file. Below, `$SKILL` means this skill's
 | 3. Page scrolls | `node $SKILL/scripts/record-pages.mjs [--theme dark]` | `captures/*.mp4`, from `pages.json` |
 | 4. Title or lead-out card | `node $SKILL/scripts/record-html.mjs assets/title-card.html captures/title-card.mp4 6` | an animated HTML card as video |
 | 5. Edit list | `takes/takes.json` (edit by hand) | Shots, segments, cues, and every tuning value |
-| 6. Narration take | the human records one continuous file (OBS) | `captures/<take>.mkv` |
-| 7. Split the take | `python3 $SKILL/scripts/narration.py captures/<take>.mkv` | `narration/map.json`, with a report |
-| 8. Preview | `python3 $SKILL/scripts/stitch.py` | `out/preview-NN.mp4`, with a report |
+| 6. Cue check | `make check`; after a script edit `make sync`, then `make sync-write` | cues in step with `beats.md` |
+| 7. Animatic | `make animatic` (`stitch.py --no-narration`) | a picture-only preview timed from word counts |
+| 8. Narration take | `make prompter`, then the human records one continuous file (OBS) | `captures/<take>.mkv` |
+| 9. Split the take | `make split TAKE="captures/<take>.mkv"` (`narration.py`) | `narration/map.json`, with a report |
+| 10. Preview | `make preview` (`stitch.py`) | `out/preview-NN.mp4`, with a report |
+
+The project `Makefile` (from `init.sh`) wraps the Python scripts. `make help` lists the commands.
 
 ## Start a project
 
@@ -38,18 +42,20 @@ The narration is the most expensive step to redo: Les must record it again. So f
 1. Write `beats.md`: the story, the narration paragraphs, and a shot list per beat.
 2. Make every capture: terminal clips, page scrolls, title card, lead-out card, stills.
 3. Check the narration against the captures. Every number, name and on-screen claim in the narration must match what the clip shows. A new terminal take changes the numbers on screen.
-4. Build `takes.json` and render a preview with `--no-narration`. Check the picture order and the clip cuts.
-5. Only then does Les record the narration.
+4. Build `takes.json`. Run `make check`, then `make animatic`. The animatic times each paragraph from its word count at `narration.wpm`. Check the picture order and the clip cuts, and fix each "picture longer than voice".
+5. Only then does Les record the narration, reading from `make prompter`.
 
-If a capture changes after the take, update the narration text first and ask Les if the change needs a new take.
+Expect many script edits. After each one, run `make sync` and read the plan, then `make sync-write`. It renumbers the cues, drops removed paragraphs, and adds a placeholder slate for a new paragraph in a picture beat. Replace each placeholder with real picture.
+
+If the script or a capture changes after the take, `make check` names the paragraphs that changed. Ask Les if the change needs a new take.
 
 ## The beat sheet
 
-`narration.py` reads only two things from `beats.md`:
+The scripts read only two things from `beats.md`:
 - A beat heading: `## <number>. <name>`.
-- Narration: blocks of `>` lines. A blank `>` line ends a paragraph. Paragraph ids are `<beat>.<n>`.
+- Narration: blocks of `>` lines. One `>` line is one teleprompter line. A blank `>` line ends a paragraph: a pause and a cut. Paragraph ids are `<beat>.<n>`.
 
-Everything else is for people: direction, shot lists, timing notes. One paragraph is one idea, about 10 to 20 s spoken. Each paragraph becomes one cue group in the edit list.
+Everything else is for people: direction, shot lists, timing notes. Each paragraph becomes one cue group in the edit list. Read [references/beats-format.md](references/beats-format.md) for the full format and for where to end a paragraph.
 
 ## Captures
 
@@ -59,6 +65,7 @@ Everything else is for people: direction, shot lists, timing notes. One paragrap
 
 ## The narration take (tell Les)
 
+- Read from the teleprompter: `make prompter` opens `out/prompter.html`. Put the window near the camera. Space, the arrow keys, or a presentation clicker move to the next paragraph. Move on during the pause, so the key click falls in the part that is cut out. Each paragraph shows a pause countdown, then a bar that drains over its estimated reading time. The timers never advance by themselves. Back restarts the paragraph with its pause, for a re-read after a flub.
 - Mixer gain: the loudest words near -10 to -6 dB on the OBS meter.
 - Pause 2–3 s between paragraphs, and 4 s or more between beats.
 - Loose wording is fine: the match is by shared words.

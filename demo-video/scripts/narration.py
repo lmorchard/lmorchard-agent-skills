@@ -6,7 +6,8 @@
 Run it from the project folder (or pass --project). The project holds beats.md and
 takes/takes.json; tuning values come from the "narration" block of takes.json.
 
-1. Transcribes the recording on this Mac with whisper.cpp, with word times.
+1. Transcribes each run of speech (between measured pauses) with whisper.cpp,
+   with word times. (whisper on the whole file drifts by seconds, and can drop a sentence.)
 2. Aligns the words, in order, to the paragraphs (the "> " lines) of beats.md.
    The match is by shared words, so loose reading works.
 3. If a paragraph was read more than once, the last take wins: a take starts again
@@ -26,6 +27,8 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+
+import beatsheet
 
 ROOT = Path.cwd()  # the project folder; main() sets it
 OUT = ROOT / "narration"
@@ -71,94 +74,71 @@ def overlap(words, ref):
 
 
 def paragraphs():
-    out, beat, buf = [], None, []
-
-    def flush():
-        if buf:
-            n = sum(1 for p in out if p["beat"] == beat) + 1
-            text = " ".join(buf)
-            out.append(
-                {
-                    "id": f"{beat}.{n}",
-                    "beat": beat,
-                    "text": text,
-                    "words": set(norm_words(text)),
-                    "opening": norm_words(text)[:8],
-                }
-            )
-            buf.clear()
-
-    for line in (ROOT / "beats.md").read_text().splitlines():
-        m = re.match(r"## (\d+)\.", line)
-        if m:
-            flush()
-            beat = int(m.group(1))
-        elif line.startswith(">") and beat is not None:
-            t = line[1:].strip().strip('"“”')
-            if t:
-                buf.append(t)
-            else:
-                flush()
-        elif buf:
-            flush()
-    flush()
-    return out
+    _, paras = beatsheet.parse(ROOT / "beats.md")
+    return [
+        {
+            "id": p["id"],
+            "beat": p["beat"],
+            "text": p["text"],
+            "words": set(norm_words(p["text"])),
+            # the first sentence only: a later sentence after a pause is not a re-read
+            "opening": norm_words(re.split(r"(?<=[.?!])\s", p["text"])[0])[:8],
+        }
+        for p in paras
+    ]
 
 
 def transcribe(recording):
+    """Word times for the whole recording, from whisper.cpp run on each run of speech.
+
+    whisper on the whole file drifts: word times ran up to 7 s off, both ways, and it
+    once dropped a whole sentence. So each run of speech between real pauses (0.8 s or
+    more, measured from the audio) is transcribed alone, and its word times are kept
+    inside the run."""
     OUT.mkdir(exist_ok=True)
     key = hashlib.sha256(recording.read_bytes()).hexdigest()[:16]
-    wav, js = OUT / f"{key}.wav", OUT / f"{key}.words"
-    if not Path(str(js) + ".json").exists():
+    cache = OUT / f"{key}.runs.json"
+    if not cache.exists():
+        wav = OUT / f"{key}.wav"
+        ffmpeg = ["ffmpeg", "-v", "error", "-y"]
         subprocess.run(
-            [
-                "ffmpeg",
-                "-v",
-                "error",
-                "-y",
-                "-i",
-                str(recording),
-                "-vn",
-                "-ac",
-                "1",
-                "-ar",
-                "16000",
-                str(wav),
-            ],
+            ffmpeg
+            + ["-i", str(recording), "-vn", "-ac", "1", "-ar", "16000", str(wav)],
             check=True,
         )
-        subprocess.run(
-            [
-                "whisper-cli",
-                "-m",
-                S["whisper_model"],
-                "-f",
-                str(wav),
-                "-ml",
-                "1",
-                "-sow",
-                "-oj",
-                "-of",
-                str(js),
-                "-np",
-            ],
-            check=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        wav.unlink()
-    words = []
-    for t in json.loads(Path(str(js) + ".json").read_text())["transcription"]:
-        text = t["text"].strip()
-        if text and not text.startswith("["):
-            words.append(
-                {
-                    "text": text,
-                    "t0": t["offsets"]["from"] / 1000,
-                    "t1": t["offsets"]["to"] / 1000,
-                }
+        pauses = [p for p in silences(recording) if p[1] - p[0] >= S["restart_gap"]]
+        edges = [0.0] + [x for p in pauses for x in p] + [None]
+        runs = []
+        for a, b in zip(edges[::2], edges[1::2]):
+            if b is not None and b - a < 0.2:
+                continue
+            clip, js = OUT / f"{key}.run.wav", OUT / f"{key}.run"
+            cut = ["-ss", f"{max(0.0, a - 0.1):.2f}"]
+            if b is not None:
+                cut += ["-to", f"{b + 0.1:.2f}"]
+            subprocess.run(ffmpeg + ["-i", str(wav)] + cut + [str(clip)], check=True)
+            subprocess.run(
+                ["whisper-cli", "-m", S["whisper_model"], "-f", str(clip)]
+                + ["-ml", "1", "-sow", "-oj", "-of", str(js), "-np"],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
             )
-    return words
+            out = Path(str(js) + ".json")
+            words = json.loads(out.read_text())["transcription"]
+            out.unlink()
+            clip.unlink()
+            off = max(0.0, a - 0.1)
+            end = b if b is not None else float("inf")
+            for t in words:
+                text = t["text"].strip()
+                if text and not text.startswith(("[", "(")):
+                    t0 = min(max(a, off + t["offsets"]["from"] / 1000), end)
+                    t1 = min(max(t0, off + t["offsets"]["to"] / 1000), end)
+                    runs.append({"text": text, "t0": round(t0, 3), "t1": round(t1, 3)})
+        wav.unlink()
+        cache.write_text(json.dumps(runs, indent=1))
+    return json.loads(cache.read_text())
 
 
 def levels_db(recording):
@@ -233,9 +213,16 @@ def silences(recording):
 
 
 def snap_in(t, pauses, back=3.0):
-    """Whisper's times run late: use the longest real pause that ends in [t-back, t+0.5]."""
+    """The real pause just before a word at t: the latest that ends in [t-back, t+0.5].
+    (Word times come from short runs of speech, so they are close to true.)"""
     near = [p for p in pauses if t - back <= p[1] <= t + 0.5]
-    return max(near, key=lambda p: p[1] - p[0]) if near else None
+    return max(near, key=lambda p: p[1]) if near else None
+
+
+def snap_out(t, pauses):
+    """The real pause just after a word that ends at t."""
+    near = [p for p in pauses if p[1] > t and p[0] >= t - 0.5]
+    return min(near, key=lambda p: p[0]) if near else None
 
 
 def phrases(words):
@@ -364,13 +351,10 @@ def main():
         }
         report.append((p["id"], result[p["id"]]))
 
-    # The paragraph ends where the pause before the next phrase starts. When the next
-    # phrase opens the next paragraph's take, that is the pause its start cut used
-    # (start cuts are reliable). Otherwise (a dropped take follows) search near the
-    # next phrase, further back, because whisper's times can run several seconds late.
-    first_of = {sp[0]: sp[2] for sp in spans.values()}
+    # The paragraph ends at the first real pause after its last word. A sigh or a
+    # click in the gap after it stays out.
     for pid, (first, last, pin, next_start) in spans.items():
-        pout = first_of.get(last + 1) or snap_in(next_start, pauses, back=5.0)
+        pout = snap_out(units[last]["t1"], pauses)
         r = result[pid]
         if pout and pout[0] > r["in"]:
             r["out"] = round(min(pout[1], pout[0] + 0.3), 2)
@@ -416,6 +400,9 @@ def main():
                 else str(recording),
                 "paragraphs": result,
                 "unmatched": unmatched,
+                # The script as it was when the take was split, so cues.py can tell
+                # when beats.md changed after the take.
+                "script": {p["id"]: p["text"] for p in paras},
             },
             indent=2,
         )

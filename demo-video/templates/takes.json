@@ -8,7 +8,7 @@
     "denoise": "highpass=f=80,afftdn=nr=6:nf=-55:tn=1,agate=threshold=0.004:range=0.25:ratio=3:attack=10:release=250",
     "compress": "acompressor=threshold=-30dB:ratio=3:attack=5:release=120:makeup=1"
   },
-  "narration": { "unit_gap": 0.35, "restart_gap": 0.8, "quiet_db": 12, "min_pause": 0.35 },
+  "narration": { "unit_gap": 0.35, "restart_gap": 0.8, "quiet_db": 12, "min_pause": 0.35, "wpm": 160 },
   "pip": { "crop": [840, 840, 440, 240], "size": 360, "margin": 40, "opacity": 1.0, "hold_opacity": 0.3, "fade": 0.4, "dip_min": 2.0 },
   "music": {
     "file": "assets/music/track.mp3",

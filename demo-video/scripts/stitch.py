@@ -11,7 +11,9 @@ Each shot is a list of segments. A segment with "cue": "<paragraph id>" starts a
 group that runs until the next cue. When narration/map.json (from narration.py)
 has that paragraph, the group plays the paragraph's audio, and the segment marked
 "stretch" grows or shrinks so the picture lasts as long as the voice. Without a
-map, "stretch" segments keep their "duration".
+map (or with --no-narration), the voice time is estimated from the paragraph's word
+count at "narration.wpm" (shown as ~ in the report). A stretch segment with no
+paragraph keeps its "duration". The cues are checked against beats.md first (cues.py).
 
 PIP beats get a circle camera inset from the narration recording ("pip" in
 takes.json: crop, size, margin, hold_opacity, fade). Between paragraphs its last
@@ -26,6 +28,9 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+import beatsheet
+import cues
 
 ROOT = Path.cwd()  # the project folder; main() sets it
 
@@ -446,6 +451,20 @@ def main():
             f"narration: {rec.name} ({len(nmap)} paragraphs){'' if rec_video else ', audio only'}"
         )
 
+    # The beat sheet: check the cues, and estimate voice time for paragraphs with no take.
+    est = {}
+    if (ROOT / "beats.md").exists():
+        _, paras = beatsheet.parse(ROOT / "beats.md")
+        errors, warnings = cues.problems(ROOT, takes, paras)
+        for line in warnings:
+            print(f"WARNING: {line}")
+        for line in errors:
+            print(f"ERROR: {line}")
+        if errors:
+            print("(run cues.py check, or cues.py sync after a script edit)")
+        rate = cues.wpm(takes)
+        est = {p["id"]: cues.estimate(p["text"], rate) for p in paras}
+
     pip_cfg = {**PIP_DEFAULTS, **takes.get("pip", {})}
     out_dir = ROOT / "out"
     out_dir.mkdir(exist_ok=True)
@@ -472,8 +491,12 @@ def main():
                 end_hold = (
                     max(0.0, shot["fade_out"] + END_LIVE - TAIL) if ends_shot else 0
                 )
+                # No take for this paragraph: time the picture to the word-count estimate.
+                guess = est.get(g["cue"]) if g["cue"] and not p else None
                 if p and stretch:
                     hold = max(MIN_HOLD, voice + TAIL + end_hold - fixed)
+                elif guess and stretch:
+                    hold = max(MIN_HOLD, guess + TAIL - fixed)
                 else:
                     hold = sum(s.get("duration", 0) for s in stretch)
                 total = fixed + hold
@@ -481,9 +504,12 @@ def main():
                 warn = (
                     "  picture longer than voice" if p and voice + TAIL < fixed else ""
                 )
-                print(
-                    f"{label:38s} {voice:6.1f} {fixed:6.1f} {hold:6.1f} {total:6.1f}{warn}"
-                )
+                if guess:
+                    warn = "  picture longer than voice" if guess + TAIL < fixed else ""
+                    vtxt = f"~{guess:5.1f}"
+                else:
+                    vtxt = f"{voice:6.1f}"
+                print(f"{label:38s} {vtxt} {fixed:6.1f} {hold:6.1f} {total:6.1f}{warn}")
 
                 narr = (
                     {

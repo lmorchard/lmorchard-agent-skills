@@ -13,6 +13,7 @@ copy() {  # copy <template> <dest>, unless dest exists
   if [ -e "$P/$2" ]; then echo "  keep  $2"; else cp "$T/$1" "$P/$2" && echo "  new   $2"; fi
 }
 copy beats.md beats.md
+copy Makefile Makefile
 copy takes.json takes/takes.json
 copy pages.json pages.json
 copy env.sh env.sh

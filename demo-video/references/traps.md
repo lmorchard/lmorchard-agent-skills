@@ -13,7 +13,9 @@ Each entry cost a round trip on the first video (December 2026 standup demo). Th
 
 ## Narration split
 
-- **whisper word times run 1–5 s late,** and often put the first word at 0.0. Snap cuts to measured pauses, never to word times.
+- **whisper on the whole file drifts.** Word times ran 1–5 s late on the first takes. On the 2026-12-02 take they ran 7 s *early* at one paragraph, and the pass dropped a whole sentence ("Quality varies… that adds up"), so a cut fell mid-paragraph. Fix in `transcribe()`: cut the audio into runs of speech at measured pauses (0.8 s or more) and run whisper on each run alone. Word times then stay inside their run. Check: a paragraph's `heard` text must contain every sentence you read.
+- **Snap cuts to measured pauses, never to word times.** With per-run times, use the nearest pause: the last one before the first word, the first one after the last word. The longest nearby pause (the old rule for late times) pulled in a sigh before 4.3 and 3 s of silence after it.
+- **The restart test must use the first sentence only.** A paragraph's "opening" was its first 8 words, which ran into its second sentence. Once real pauses showed up between sentences, a second sentence after a pause ("The agent talks…", "Thanks for watching") read as a re-read and cut off the first.
 - **Peak-based silence detection misses room tone.** ffmpeg `silencedetect` judges peaks. Use RMS in 50 ms windows: floor = 10th percentile, quiet = floor + `quiet_db`.
 - **Clicks split pauses.** A mouse click or OBS mute splits a pause into short parts. Merge in two passes: gaps under 0.3 s, then blips under 0.6 s between pauses of 1 s or more.
 - **The first and last paragraphs have no neighbour.** The first included 2.3 s of silence. The last included trackball noise, then a fix cut "Thanks" short. Search for speech runs, bridge dips of 0.1 s or less inside a word, and ignore runs under 0.2 s (clicks).

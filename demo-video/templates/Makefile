@@ -1,0 +1,31 @@
+# demo-video project commands. SKILL is the skill's scripts folder.
+SKILL ?= $(HOME)/.agents/skills/demo-video/scripts
+TAKE ?=
+
+.PHONY: help check sync sync-write prompter animatic split preview
+
+help: ## List the commands
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
+
+check: ## Do the cues in takes.json match the paragraphs of beats.md?
+	python3 $(SKILL)/cues.py check
+
+sync: ## After a script edit: show the cue changes (dry run)
+	python3 $(SKILL)/cues.py sync
+
+sync-write: ## After a script edit: apply the cue changes
+	python3 $(SKILL)/cues.py sync --write
+
+prompter: ## Build the teleprompter page and open it
+	python3 $(SKILL)/prompter.py
+	open out/prompter.html
+
+animatic: ## Picture-only preview, timed from word counts
+	python3 $(SKILL)/stitch.py --no-narration
+
+split: ## Split a narration take: make split TAKE="captures/<file>.mkv"
+	@test -n "$(TAKE)" || { echo 'usage: make split TAKE="captures/<file>.mkv"'; exit 2; }
+	python3 $(SKILL)/narration.py "$(TAKE)"
+
+preview: ## Full preview with the narration
+	python3 $(SKILL)/stitch.py

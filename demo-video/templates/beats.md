@@ -2,11 +2,13 @@
 
 Target length: about N minutes. Lock this file, and every capture it names, before the narration take.
 
-Format rules (narration.py reads them):
+Format rules (the full set is in the skill's references/beats-format.md):
 - Each beat is a heading `## <number>. <name>`.
-- Each narration paragraph is one block of `>` lines. A blank `>` line ends a paragraph.
+- Each narration paragraph is one block of `>` lines. One `>` line is one teleprompter line.
+- A blank `>` line ends a paragraph: a pause, and a cut in the edit.
 - Paragraph ids are `<beat>.<n>`: 2.3 is the third paragraph of beat 2.
-- Everything else (direction, shot lists) is for people. narration.py ignores it.
+- After an edit that adds or removes a paragraph, run `make sync`, then `make sync-write`.
+- Everything else (direction, shot lists) is for people. The scripts ignore it.
 
 ## 1. The problem (talking head, full frame)
 

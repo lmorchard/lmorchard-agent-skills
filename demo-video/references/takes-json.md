@@ -35,7 +35,9 @@ A segment with `"cue": "<paragraph id>"` starts a group. The group runs to the n
 | `{talking_head: true, stretch: true}` | The narration camera, full frame. It stays live for the voice, then freezes |
 | `{placeholder}` | A plain slate, for a missing capture |
 
-Group hold = max(`min_hold`, voice + `tail` − fixed picture length).
+Group hold = max(`min_hold`, voice + `tail` − fixed picture length). With no take for the paragraph, voice is the word-count estimate at `narration.wpm`.
+
+Cue ids must match the paragraph ids of `beats.md`. `cues.py sync` keeps them in step after a script edit and records the script at that point in `takes/script.lock.json`. Commit the lock with `takes.json`.
 
 ## timing
 
@@ -69,6 +71,8 @@ The chain is: denoise → compress → one fixed gain to `loudness` → limiter 
 | `min_pause` | 0.35 | A quiet run this long is a pause |
 | `speech_db` | 15 | Sound level over the floor, for the first and last word search |
 | `speech_peak_db` | 24 | A run of sound that peaks this far over the floor is speech |
+| `wpm` | 160 | Speaking rate, for the voice estimate in `cues.py check` and in the animatic. Measure it from a take: words ÷ voice minutes |
+| `pause`, `beat_pause` | 2.5, 4.0 | Teleprompter countdowns: the pause between paragraphs, and between beats |
 
 ## pip
 
