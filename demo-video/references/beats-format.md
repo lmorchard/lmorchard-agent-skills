@@ -14,6 +14,7 @@
 - **Paragraph ids** are `<beat>.<n>`, counted in order inside each beat. `3.2` is the second paragraph of beat 3.
 - **Quote marks** at the start or end of a line are dropped. They are optional.
 - **Code ticks** (`` `make check` ``) are dropped. Write a command the way you will say it.
+- **Em dashes:** put a space on each side (`word — word`). The captions break lines only at spaces.
 - **Everything else is for people:** front matter, the beat bullets, shot lists, notes and `---` rules.
 
 ## Conventions for people
@@ -63,7 +64,7 @@ A blank `>` line does two jobs. It is a pause for the reader, and it is a cut in
 
 Ids are positions, so adding or removing a paragraph renumbers the ones after it. Run `make sync` (a dry run), read the plan, then run `make sync-write`. See `scripts/cues.py` for the rules. `make check` confirms that the cues match.
 
-If you edit the script after the narration take, `make check` names the paragraphs that changed. The take does not say the new words. Decide with Les if the change needs a new take.
+If you edit the script after the narration take, `make check` names the paragraphs that changed. The take does not say the new words, and the captions show the new text. Decide with Les if the change needs a new take.
 
 ## Not built yet
 

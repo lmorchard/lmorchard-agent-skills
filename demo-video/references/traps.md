@@ -10,6 +10,9 @@ Each entry cost a round trip on the first video (December 2026 standup demo). Th
 - **Tools that go quiet under an agent.** Some tools (Firefox's `mach`) check the `CLAUDECODE` env var and print less. Unset it in `env.sh`.
 - **A stale video in the player.** VLC and QuickTime keep the old file open after a rebuild. That is why each build gets a new number.
 - **"Still quiet" while the file measures right.** Check the player's own volume and the output device before you change the mix.
+- **Finishing parts planned, then forgotten.** The decorations and captions were agreed early but built only after a cut was called final: three more rounds. Decide them on day 1 (SKILL.md, "Decide on day 1"). The templates turn them on.
+- **A script edit after the take passes the split.** A sentence was removed from `beats.md` after the take, then the split ran. `map.json` recorded the edited script, and the score stayed 1.00 with an extra sentence in the take. The score measures heard words in the script only. Compare the heard words with the script for added and dropped sentences.
+- **Old script copies in a project.** A project kept its own `narration.py` and `stitch.py` from before the skill. They differed from the skill's scripts, and a card was recorded with the project's copy. Run every script from `$SKILL/scripts` (the Makefile does). Delete project copies.
 
 ## Narration split
 
@@ -39,3 +42,4 @@ Each entry cost a round trip on the first video (December 2026 standup demo). Th
 - **`afftdn nr=12` sounds watery under the voice.** `nr=6` plus a gentle `agate` (range -12 dB) did not.
 - **Music masks speech.** Even 10 dB under the voice, music masked it. A sidechain-compressor duck was too weak. Les preferred no ducking, with subtle music (`level_db` -16 on a -18 LUFS track). Ducking from the paragraph spans (`duck_db`) works if you need it.
 - **More mixer gain is better than more digital gain.** Raising the mic gain gave 5 dB more distance between speech and room noise.
+- **"Flutter" in the voice that the raw take also has.** The audio chain did not cause it, and lighter denoise settings did not help. The suspected cause is a noise-suppression filter on the mic in OBS. It cannot be removed after the take. Check the OBS filters in the mic check, before the take.

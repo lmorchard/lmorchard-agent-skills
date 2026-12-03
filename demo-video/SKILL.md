@@ -36,12 +36,23 @@ $SKILL/scripts/doctor.sh               # tools: ffmpeg, whisper-cli + model, nod
 
 If `doctor.sh` names a missing tool, give Les its install line. Do not install system tools without asking.
 
+## Decide on day 1
+
+The templates turn on every finishing part, so the first preview already looks like the last. Agree each item with Les on day 1, and remove the ones he does not want. A finishing part added after a "final" cut costs a new round each time.
+
+- [ ] **Theme and design tokens:** dark or light, and the product's colors. Put them in `assets/title-card.html`, `assets/outro-card.html` and `assets/decor.html`.
+- [ ] **Decorations:** the camera ring (`pip.ring`), the frame around the talking head (`talking_head`), and the name tag in the first talking-head beat (the shot's `tag`). Edit the tag text in `assets/decor.html`, then run `record-decor.mjs`.
+- [ ] **Title and outro cards:** the text, the presenter's name, and the music credit on the outro card if the licence requires it.
+- [ ] **Music:** the track, its licence, and `music.credit`.
+- [ ] **Captions:** on by default (a soft track and `.srt`/`.vtt` files). Where will people watch it? Google Drive and Slack need the `.srt` upload.
+- [ ] **Release name:** for example `<presenter>-<topic>-demo-v1.mp4`.
+
 ## Order of work: lock everything before the take
 
 The narration is the most expensive step to redo: Les must record it again. So finish the steps in this order:
 
 1. Write `beats.md`: the story, the narration paragraphs, and a shot list per beat.
-2. Make every capture: terminal clips, page scrolls, title card, lead-out card, stills.
+2. Make every capture: terminal clips, page scrolls, title card, outro card, stills, and the decorations (`record-decor.mjs`).
 3. Check the narration against the captures. Every number, name and on-screen claim in the narration must match what the clip shows. A new terminal take changes the numbers on screen.
 4. Build `takes.json`. Run `make check`, then `make animatic`. The animatic times each paragraph from its word count at `narration.wpm`. Check the picture order and the clip cuts, and fix each "picture longer than voice".
 5. Only then does Les record the narration, reading from `make prompter`.
@@ -66,28 +77,35 @@ Everything else is for people: direction, shot lists, timing notes. Each paragra
 
 ## The narration take (tell Les)
 
+- Before the take, do a mic check. Record 10 s in OBS and play it back with no processing. Open the mic's audio filters in OBS: if it has a noise-suppression filter, turn it off. That filter is the suspected cause of a "flutter" in the voice, and the audio chain cannot remove it after the take.
 - Read from the teleprompter: `make prompter` opens `out/prompter.html`. Put the window near the camera. Space, the arrow keys, or a presentation clicker move to the next paragraph. Move on during the pause, so the key click falls in the part that is cut out. Each paragraph shows a pause countdown, then a bar that drains over its estimated reading time. The timers never advance by themselves. Back restarts the paragraph with its pause, for a re-read after a flub.
 - Mixer gain: the loudest words near -10 to -6 dB on the OBS meter.
 - Pause 2–3 s between paragraphs, and 4 s or more between beats.
 - Loose wording is fine: the match is by shared words.
 - After a flub: pause, then re-read the whole paragraph from its start. The last take wins.
 - After the last word, stay still for 3 s before touching the mouse or keyboard.
+- The captions show the `beats.md` text, not the words heard. If you change a sentence's meaning while you read, tell the editor.
+- After the take, edit `beats.md` only on purpose. Each edit makes the captions differ from the take.
 
 ## Reading the reports
 
 `narration.py` prints, per paragraph: in, out, length, score and the words heard. `LOW` (score under 0.5) or `MISSING` means: check that paragraph. A low score is often only extra words that Les added. `(take N)` means that it found a re-read.
 
+The score measures one direction only: how many heard words are in the script. A score of 1.00 does not prove that every script sentence was heard, or that the take has no extra sentence. Compare each paragraph's heard words with its script text. A missing sentence means a bad cut or a skipped line. An extra sentence means an ad-lib, or a script edit after the take.
+
 `stitch.py` prints, per cue group: voice length, fixed picture length, hold and total. "picture longer than voice" means: shorten or speed up that group's clips, or move a cut. Then a PIP that dims may show (see `dip_min`).
 
-Check your own work before you ask Les to watch: extract frames at joins and fades (`ffmpeg -ss <t> -i <file> -frames:v 1`, with `hstack` to compare) and measure audio (`ebur128`, `volumedetect`). Each build gets a new number, because video players keep the old file open.
+Check your own work before you ask Les to watch: extract frames at joins and fades (`ffmpeg -ss <t> -i <file> -frames:v 1`, with `hstack` to compare) and measure audio (`ebur128`, `volumedetect`). Measure the mean brightness of the frames on each side of every cut (`signalstats`): a jump to near-white is a blank first frame. Measure the take's level in 50 ms windows around the first word: a short spike before speech is a key press, not a word. Each build gets a new number, because video players keep the old file open.
 
 ## The edit list and tuning values
 
 `takes/takes.json` holds the shots and all tuning values: `timing`, `audio`, `narration`, `pip`, `music`. The scripts hold only defaults. Read [references/takes-json.md](references/takes-json.md) before you edit it.
 
-## Pins
+## Pins and releases
 
 The project is a local git repository with no remote. Media folders are ignored. To pin a good cut, commit, tag it (`git tag preview-NN`), and copy the video to `out/pin-preview-NN.mp4`. Put the settings that matter in the commit message.
+
+To release a cut, copy `out/preview-NN.mp4`, `.srt` and `.vtt` together to the release name from day 1 (`<name>-vN.mp4`, `.srt`, `.vtt`). Commit, and tag the commit with the release name. The `.srt` goes with the video wherever the video goes.
 
 ## Traps
 

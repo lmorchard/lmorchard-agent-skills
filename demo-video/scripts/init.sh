@@ -20,7 +20,8 @@ copy decor.html assets/decor.html
 copy env.sh env.sh
 copy gitignore .gitignore
 copy assets/title-card.html assets/title-card.html
+copy assets/outro-card.html assets/outro-card.html
 copy tapes/common.tape tapes/common.tape
 copy tapes/01-example.tape tapes/01-example.tape
 if [ ! -d "$P/.git" ]; then git -C "$P" init -q && echo "  git   local repository (no remote)"; fi
-echo "next: $SKILL/scripts/doctor.sh"
+echo "next: $SKILL/scripts/doctor.sh, then the day-1 checklist in SKILL.md"
