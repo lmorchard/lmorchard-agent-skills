@@ -42,6 +42,22 @@ STOP = set(
 )
 
 
+def dump(obj, indent=0, width=100):
+    """JSON with small objects and lists on one line, as people write takes.json."""
+    flat = json.dumps(obj, ensure_ascii=False, separators=(", ", ": "))
+    if not isinstance(obj, (dict, list)) or indent + len(flat) <= width:
+        return flat
+    pad, inner = " " * indent, " " * (indent + 2)
+    if isinstance(obj, dict):
+        items = [
+            f"{inner}{json.dumps(k, ensure_ascii=False)}: {dump(v, indent + 2, width)}"
+            for k, v in obj.items()
+        ]
+        return "{\n" + ",\n".join(items) + f"\n{pad}}}"
+    items = [f"{inner}{dump(v, indent + 2, width)}" for v in obj]
+    return "[\n" + ",\n".join(items) + f"\n{pad}]"
+
+
 def wordset(text):
     return {
         w
@@ -321,7 +337,7 @@ def main():
         return
     if errors:
         sys.exit("not written: fix the errors above first")
-    takes_file.write_text(json.dumps(takes, indent=2, ensure_ascii=False) + "\n")
+    takes_file.write_text(dump(takes) + "\n")
     lock.write_text(
         json.dumps(
             {"paragraphs": {p["id"]: p["text"] for p in paras}},
