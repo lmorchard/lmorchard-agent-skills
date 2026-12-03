@@ -90,7 +90,8 @@ def timed(text, heard, take_in, start, voice):
     text: the script paragraph. heard: [[t0, t1, word]] in recording seconds (from
     narration/map.json). take_in: the paragraph's in point in the recording. start: the
     group's start on the output timeline. voice: the paragraph's length."""
-    words = text.split()
+    # An em dash with no spaces ("definition—we") is spaced, so a line can break there.
+    words = re.sub(r"(?<=\S)—(?=\S)", " — ", text).split()
     if not words:
         return []
     n = len(words)
