@@ -1,6 +1,8 @@
 # Large media: kept on disk, not in history. Pin a cut with a tag and out/pin-<tag>.mp4.
+# make final copies a release to release/ and tags the commit.
 captures/
 out/
+release/
 node_modules/
 __pycache__/
 .DS_Store

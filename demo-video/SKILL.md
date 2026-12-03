@@ -21,7 +21,7 @@ Scripts live in `scripts/` next to this file. Below, `$SKILL` means this skill's
 | 5. Edit list | `takes/takes.json` (edit by hand) | Shots, segments, cues, and every tuning value |
 | 6. Cue check | `make check`; after a script edit `make sync`, then `make sync-write` | cues in step with `beats.md` |
 | 7. Animatic | `make animatic` (`stitch.py --no-narration`) | a picture-only preview timed from word counts |
-| 8. Narration take | `make prompter`, then the human records one continuous file (OBS) | `captures/<take>.mkv` |
+| 8. Narration take | `make mic-check TAKE=…` on a 10 s test, then `make prompter`, then the human records one continuous file (OBS) | `captures/<take>.mkv` |
 | 9. Split the take | `make split TAKE="captures/<take>.mkv"` (`narration.py`) | `narration/map.json`, with a report |
 | 10. Preview | `make preview` (`stitch.py`) | `out/preview-NN.mp4`, with a report; with a take, captions from the `beats.md` text: `out/preview-NN.srt`, `.vtt`, and a soft subtitle track in the `.mp4` (`captions.py`). Never burned in. Google Drive and Slack ignore the track: upload the `.srt` to Drive |
 
@@ -45,7 +45,7 @@ The templates turn on every finishing part, so the first preview already looks l
 - [ ] **Title and outro cards:** the text, the presenter's name, and the music credit on the outro card if the licence requires it.
 - [ ] **Music:** the track, its licence, and `music.credit`.
 - [ ] **Captions:** on by default (a soft track and `.srt`/`.vtt` files). Where will people watch it? Google Drive and Slack need the `.srt` upload.
-- [ ] **Release name:** for example `<presenter>-<topic>-demo-v1.mp4`.
+- [ ] **Release name:** `release.name` in `takes.json`, for example `lorchard-eval-rig-demo`. `make final` adds `-v1`, `-v2`.
 
 ## Order of work: lock everything before the take
 
@@ -77,7 +77,7 @@ Everything else is for people: direction, shot lists, timing notes. Each paragra
 
 ## The narration take (tell Les)
 
-- Before the take, do a mic check. Record 10 s in OBS and play it back with no processing. Open the mic's audio filters in OBS: if it has a noise-suppression filter, turn it off. That filter is the suspected cause of a "flutter" in the voice, and the audio chain cannot remove it after the take.
+- Before the take, record 10 s in OBS (3 s of silence, then a few sentences), and run `make mic-check TAKE="captures/<file>.mkv"`. It reports the peak, the speech level and the noise floor, the audio format, and the audio filters on each OBS source. Then it plays the recording raw. Fix each warning before the take: the audio chain cannot fix them after.
 - Read from the teleprompter: `make prompter` opens `out/prompter.html`. Put the window near the camera. Space, the arrow keys, or a presentation clicker move to the next paragraph. Move on during the pause, so the key click falls in the part that is cut out. Each paragraph shows a pause countdown, then a bar that drains over its estimated reading time. The timers never advance by themselves. Back restarts the paragraph with its pause, for a re-read after a flub.
 - Mixer gain: the loudest words near -10 to -6 dB on the OBS meter.
 - Pause 2–3 s between paragraphs, and 4 s or more between beats.
@@ -105,7 +105,7 @@ Check your own work before you ask Les to watch: extract frames at joins and fad
 
 The project is a local git repository with no remote. Media folders are ignored. To pin a good cut, commit, tag it (`git tag preview-NN`), and copy the video to `out/pin-preview-NN.mp4`. Put the settings that matter in the commit message.
 
-To release a cut, copy `out/preview-NN.mp4`, `.srt` and `.vtt` together to the release name from day 1 (`<name>-vN.mp4`, `.srt`, `.vtt`). Commit, and tag the commit with the release name. The `.srt` goes with the video wherever the video goes.
+To release a cut, commit, then run `make final PREVIEW=NN`. It copies `out/preview-NN.mp4`, `.srt` and `.vtt` to `release/<name>-vN.*` and tags the commit `<name>-vN`. It refuses if a tracked file has changes. The `.srt` goes with the video wherever the video goes.
 
 ## Traps
 

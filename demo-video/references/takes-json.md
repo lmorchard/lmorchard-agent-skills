@@ -7,6 +7,7 @@ The edit list and every tuning value. `stitch.py` and `narration.py` read it. Ti
 | Key | Meaning |
 |---|---|
 | `fps`, `resolution` | Output frame rate and size, for example `60` and `[1920, 1080]` |
+| `release` | `{name}`: the release file name, for `make final` (default: the project folder's name) |
 | `theme` | `light` or `dark`. `{theme}` in a source path becomes `""` or `-dark`. `--theme` overrides it |
 | `timing` | Picture timing (below) |
 | `audio` | Voice cleanup and loudness (below) |

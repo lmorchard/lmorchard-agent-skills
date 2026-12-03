@@ -2,7 +2,7 @@
 SKILL ?= $(HOME)/.agents/skills/demo-video/scripts
 TAKE ?=
 
-.PHONY: help check sync sync-write prompter animatic split preview
+.PHONY: help check sync sync-write prompter mic-check animatic split preview final
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
@@ -20,6 +20,10 @@ prompter: ## Build the teleprompter page and open it
 	python3 $(SKILL)/prompter.py
 	open out/prompter.html
 
+mic-check: ## Before the take: make mic-check TAKE="captures/<10 s test>.mkv"
+	@test -n "$(TAKE)" || { echo 'usage: make mic-check TAKE="captures/<file>.mkv"'; exit 2; }
+	python3 $(SKILL)/mic_check.py "$(TAKE)" --play
+
 animatic: ## Picture-only preview, timed from word counts
 	python3 $(SKILL)/stitch.py --no-narration
 
@@ -29,3 +33,7 @@ split: ## Split a narration take: make split TAKE="captures/<file>.mkv"
 
 preview: ## Full preview with the narration
 	python3 $(SKILL)/stitch.py
+
+final: ## Release a preview with its captions, and tag it: make final PREVIEW=16
+	@test -n "$(PREVIEW)" || { echo 'usage: make final PREVIEW=<number>'; exit 2; }
+	python3 $(SKILL)/release.py $(PREVIEW)

@@ -2,6 +2,7 @@
   "fps": 60,
   "resolution": [1920, 1080],
   "theme": "dark",
+  "release": { "name": "presenter-topic-demo" },
   "timing": { "tail": 0.6, "end_live": 0.2, "min_hold": 0.5, "slate": "0x1e1e2e" },
   "audio": {
     "loudness": -14,
