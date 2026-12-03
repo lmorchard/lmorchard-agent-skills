@@ -11,7 +11,7 @@ Each entry cost a round trip on the first video (December 2026 standup demo). Th
 - **A stale video in the player.** VLC and QuickTime keep the old file open after a rebuild. That is why each build gets a new number.
 - **"Still quiet" while the file measures right.** Check the player's own volume and the output device before you change the mix.
 - **Finishing parts planned, then forgotten.** The decorations and captions were agreed early but built only after a cut was called final: three more rounds. Decide them on day 1 (SKILL.md, "Decide on day 1"). The templates turn them on.
-- **A script edit after the take passes the split.** A sentence was removed from `beats.md` after the take, then the split ran. `map.json` recorded the edited script, and the score stayed 1.00 with an extra sentence in the take. The score measures heard words in the script only. Compare the heard words with the script for added and dropped sentences.
+- **A script edit after the take passes the split.** A sentence was removed from `beats.md` after the take, then the split ran. `map.json` recorded the edited script, and the score stayed 1.00 with an extra sentence in the take. The score measured heard words in the script only, and the alignment left the extra sentence unplaced, so it was not in the heard text. The report now reads every word inside each cut and prints `ADDED` and `DROPPED` sentences.
 - **Old script copies in a project.** A project kept its own `narration.py` and `stitch.py` from before the skill. They differed from the skill's scripts, and a card was recorded with the project's copy. Run every script from `$SKILL/scripts` (the Makefile does). Delete project copies.
 
 ## Narration split

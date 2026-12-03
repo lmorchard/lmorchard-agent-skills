@@ -89,9 +89,9 @@ Everything else is for people: direction, shot lists, timing notes. Each paragra
 
 ## Reading the reports
 
-`narration.py` prints, per paragraph: in, out, length, score and the words heard. `LOW` (score under 0.5) or `MISSING` means: check that paragraph. A low score is often only extra words that Les added. `(take N)` means that it found a re-read.
+`narration.py` prints, per paragraph: in, out, length, two scores and the words heard. `score` is the part of the heard words that is in the script. `cover` is the part of the script that was heard. `LOW` (either score under 0.5) or `MISSING` means: check that paragraph. A low score is often only extra words that Les added. `(take N)` means that it found a re-read.
 
-The score measures one direction only: how many heard words are in the script. A score of 1.00 does not prove that every script sentence was heard, or that the take has no extra sentence. Compare each paragraph's heard words with its script text. A missing sentence means a bad cut or a skipped line. An extra sentence means an ad-lib, or a script edit after the take.
+Under a paragraph, `DROPPED` names a script sentence that is not in the cut: a bad cut or a skipped line. `ADDED` names a sentence in the cut that is not in the script: an ad-lib, or a script edit after the take. Each one needs a decision: fix the cut, change the script, or accept it. Short sentences (under 4 content words) are not checked, because whisper mishears them.
 
 `stitch.py` prints, per cue group: voice length, fixed picture length, hold and total. "picture longer than voice" means: shorten or speed up that group's clips, or move a cut. Then a PIP that dims may show (see `dip_min`).
 

@@ -13,7 +13,10 @@ takes/takes.json; tuning values come from the "narration" block of takes.json.
 3. If a paragraph was read more than once, the last take wins: a take starts again
    where the opening words of the paragraph come back after a pause.
 4. Writes narration/map.json (paragraph id -> in/out seconds in the recording)
-   and prints a report: the words heard for each paragraph and a match score.
+   and prints a report: the words heard for each paragraph and two match scores.
+   score = the part of the heard words that is in the script. cover = the part of
+   the script that was heard. DROPPED and ADDED lines name whole sentences that are
+   in only one of the two (a skipped line, a bad cut, an ad-lib, a later script edit).
 
 Paragraph ids are <beat>.<n>, for example 3.2 is the second paragraph of beat 3.
 stitch.py reads narration/map.json.
@@ -71,6 +74,34 @@ def overlap(words, ref):
     if not words:
         return 0.0
     return sum(1 for w in words if any(same(w, r) for r in ref)) / len(words)
+
+
+def sentences(text):
+    return [t for t in re.split(r"(?<=[.?!])\s+", text.strip()) if t]
+
+
+def compare(heard, script):
+    """Both directions of the match: (cover, dropped, added).
+
+    cover: the part of the script's words that was heard.
+    Only sentences with 4 or more content words count (whisper mishears short ones).
+    dropped: script sentences with under half their words heard (a bad cut, a skipped line).
+    added: heard sentences with under half their words in the script (an ad-lib, or a
+    script edit after the take).
+    """
+    hw, sw = norm_words(heard), norm_words(script)
+    cover = overlap(sorted(set(sw)), hw) if sw else 1.0
+    dropped = [
+        t
+        for t in sentences(script)
+        if len(norm_words(t)) >= 4 and overlap(norm_words(t), hw) < 0.5
+    ]
+    added = [
+        t
+        for t in sentences(heard)
+        if len(norm_words(t)) >= 4 and overlap(norm_words(t), sw) < 0.5
+    ]
+    return cover, dropped, added
 
 
 def paragraphs():
@@ -396,12 +427,24 @@ def main():
             )
 
     # Word times inside each take, for captions (stitch.py times the script text by them).
-    for r in result.values():
+    # The two-way check reads everything inside the cut, which is what the viewer hears,
+    # including phrases that the alignment did not place.
+    script = {p["id"]: p["text"] for p in paras}
+    for pid, r in result.items():
         r["words"] = [
             [w["t0"], w["t1"], w["text"]]
             for w in words
             if r["in"] <= w["t0"] < r["out"]
         ]
+        # The take's own phrases count too: whisper can time a first word before the cut.
+        t0, t1 = units[spans[pid][0]]["t0"], units[spans[pid][1]]["t1"]
+        said = [
+            w["text"]
+            for w in words
+            if t0 <= w["t0"] <= t1 or r["in"] <= w["t0"] < r["out"]
+        ]
+        cover, dropped, added = compare(" ".join(said), script[pid])
+        r.update(cover=round(cover, 2), dropped=dropped, added=added)
 
     unmatched = [u["text"] for u, a in zip(units, assign) if a is None]
     (OUT / "map.json").write_text(
@@ -419,18 +462,22 @@ def main():
             indent=2,
         )
     )
-    print(f"{'id':5} {'in':>7} {'out':>7} {'len':>5} {'score':>5}  heard")
+    print(f"{'id':5} {'in':>7} {'out':>7} {'len':>5} {'score':>5} {'cover':>5}  heard")
     for pid, r in report:
         if r is None:
             print(
-                f"{pid:5} {'—':>7} {'—':>7} {'—':>5} {'—':>5}  MISSING: no words matched this paragraph"
+                f"{pid:5} {'—':>7} {'—':>7} {'—':>5} {'—':>5} {'—':>5}  MISSING: no words matched this paragraph"
             )
             continue
-        flag = "  LOW" if r["score"] < 0.5 else ""
+        flag = "  LOW" if min(r["score"], r["cover"]) < 0.5 else ""
         flag += f"  (take {r['takes']})" if r["takes"] > 1 else ""
         print(
-            f"{pid:5} {r['in']:7.2f} {r['out']:7.2f} {r['out'] - r['in']:5.1f} {r['score']:5.2f}  {r['heard'][:70]}{flag}"
+            f"{pid:5} {r['in']:7.2f} {r['out']:7.2f} {r['out'] - r['in']:5.1f} {r['score']:5.2f} {r['cover']:5.2f}  {r['heard'][:70]}{flag}"
         )
+        for t in r["dropped"]:
+            print(f"{'':37}DROPPED (in the script, not heard): {t[:70]}")
+        for t in r["added"]:
+            print(f"{'':37}ADDED (heard, not in the script): {t[:70]}")
     if unmatched:
         print(
             f"\nnot placed ({len(unmatched)} phrases): "
