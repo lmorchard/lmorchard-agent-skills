@@ -795,6 +795,9 @@ def main():
                 ]
             )
             music = takes.get("music")
+            if music and not a.no_music and not (ROOT / music["file"]).exists():
+                print(f"WARNING: no music file at {music['file']}: built without music")
+                music = None
             if music and not a.no_music:
                 # Voice first to a known level, then the bed under it, then the final level.
                 voiced, mixed = tmp / "voiced.mp4", tmp / "mixed.mp4"
