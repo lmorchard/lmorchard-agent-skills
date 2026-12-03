@@ -2,7 +2,7 @@
 SKILL ?= $(HOME)/.agents/skills/demo-video/scripts
 TAKE ?=
 
-.PHONY: help check sync sync-write prompter mic-check animatic split preview final
+.PHONY: help check sync sync-write prompter mic-check animatic split preview final test-split
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
@@ -33,6 +33,9 @@ split: ## Split a narration take: make split TAKE="captures/<file>.mkv"
 
 preview: ## Full preview with the narration
 	python3 $(SKILL)/stitch.py
+
+test-split: ## Regression test for the narration split (the skill's take + tests/split-*.json)
+	python3 $(SKILL)/../tests/test_narration.py $(wildcard tests/split-*.json)
 
 final: ## Release a preview with its captions, and tag it: make final PREVIEW=16
 	@test -n "$(PREVIEW)" || { echo 'usage: make final PREVIEW=<number>'; exit 2; }

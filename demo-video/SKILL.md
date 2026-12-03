@@ -111,6 +111,8 @@ To release a cut, commit, then run `make final PREVIEW=NN`. It copies `out/previ
 
 Read [references/traps.md](references/traps.md) before you change `narration.py` or `stitch.py`, or when a cut, a level or a frame looks wrong. Each entry cost a round trip once.
 
+`narration.py` has a regression test: `python3 $SKILL/tests/test_narration.py`. It runs a synthetic take with the known traps (a key press, a re-read, a pause between sentences, an ad-lib). Run it after each change to `narration.py`. After a take that Les accepts, save it as a fixture in the project: `python3 $SKILL/tests/test_narration.py --save tests/split-<date>.json --project . "captures/<take>.mkv"`. Then `make test-split` runs the skill's take and the project's fixtures. A real fixture holds the script and a transcript: keep it in the project, never in the skill's public repository.
+
 ## Copyright and credit
 
 Music needs a licence that allows the use. Record the credit in `music.credit`, and show it on screen (a lead-out card) when the licence requires a credit.
