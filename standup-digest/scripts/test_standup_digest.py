@@ -424,6 +424,38 @@ def test_bare_hash_without_default_repo_is_dropped():
     assert sd.extract_refs([], ["close out issue #97"], default_repo=None) == []
 
 
+def test_bare_hash_dropped_when_full_url_resolves_repo_in_tool_result():
+    # A bare "#103" in a prompt must not be attributed to the cwd repo when
+    # the transcript carries the full URL for that number in another repo.
+    records = [
+        {
+            "type": "assistant",
+            "message": {
+                "content": [
+                    {
+                        "type": "tool_result",
+                        "content": "https://github.com/Mozilla-Ocho/ichabod-eval-runs/pull/103\n",
+                    }
+                ]
+            },
+        }
+    ]
+    prompts = ["merge #6 and #103, go ahead with the rebuilds"]
+    refs = sd.extract_refs(records, prompts, default_repo="Mozilla-Ocho/fx4a")
+    repos = {(r.kind, r.repo, r.number) for r in refs}
+    assert ("pr", "Mozilla-Ocho/ichabod-eval-runs", 103) in repos
+    assert ("issue", "Mozilla-Ocho/fx4a", 103) not in repos
+    # The unrelated bare #6 still resolves to the cwd repo.
+    assert ("issue", "Mozilla-Ocho/fx4a", 6) in repos
+
+
+def test_bare_hash_dropped_when_repo_hash_pattern_resolves_repo():
+    # "PR Mozilla-Ocho/ichabod-evals #597" resolves the repo for a bare #597.
+    prompts = ["PR Mozilla-Ocho/ichabod-evals #597 is merged."]
+    refs = sd.extract_refs([], prompts, default_repo="Mozilla-Ocho/fx4a")
+    assert ("issue", "Mozilla-Ocho/fx4a", 597) not in {(r.kind, r.repo, r.number) for r in refs}
+
+
 def test_dedupe_prefers_pr_link_over_prose():
     refs = [
         sd.Ref(kind="pr", repo="mozilla/pilo", number=446, source="prose", url=None),

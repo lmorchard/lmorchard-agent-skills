@@ -567,6 +567,31 @@ def _distinct(values) -> list[str]:
 
 
 _GH_URL_RE = re.compile(r"https?://github\.com/([\w.-]+/[\w.-]+)/(pull|issues)/(\d+)")
+_REPO_REF_RE = re.compile(r"([\w.-]+/[\w.-]+)\s+(?:PR|issue|pull|issues?)?\s*#(\d+)\b", re.IGNORECASE)
+
+
+def _prose_texts(records: list[dict], prompts: list[str]):
+    """Human prompts plus assistant prose: where bare #N refs are actually used.
+
+    Assistant turns are included because a harness-injected full URL in a tool
+    result still lets a bare #N be matched to its real repo by number.
+    """
+    yield from prompts
+    for rec in records:
+        if rec.get("type") != "assistant":
+            continue
+        content = rec.get("message", {}).get("content")
+        if not isinstance(content, list):
+            continue
+        for block in content:
+            if isinstance(block, dict) and block.get("type") == "text":
+                text = block.get("text")
+                if text:
+                    yield text
+            elif isinstance(block, dict) and block.get("type") == "tool_result":
+                text = block.get("content")
+                if isinstance(text, str):
+                    yield text
 
 
 def _run(cmd: list[str], timeout: int = 20) -> str | None:
@@ -949,7 +974,20 @@ def extract_refs(
             )
         )
 
-    for text in prompts:
+    # Numbers that appear with a full URL anywhere in the transcript (prompts,
+    # assistant prose, or tool results) are resolved to that repo and kind;
+    # a bare #N for the same number is then ambiguous and must not be
+    # re-attributed to the cwd repo.
+    resolved_numbers: set[int] = set()
+    for text in _prose_texts(records, prompts):
+        for _repo, _kind_word, number in _GH_URL_RE.findall(text):
+            resolved_numbers.add(int(number))
+        for _repo, number in _REPO_REF_RE.findall(text):
+            resolved_numbers.add(int(number))
+    for ref in refs:
+        resolved_numbers.add(ref.number)
+
+    for text in _prose_texts(records, prompts):
         for repo, kind_word, number in _GH_URL_RE.findall(text):
             refs.append(
                 Ref(
@@ -962,6 +1000,13 @@ def extract_refs(
             )
         if default_repo:
             for number in _BARE_REF_RE.findall(text):
+                # A bare #N means "an issue in the session's repo" ONLY when the
+                # transcript pins down that repo for the number. Tool results and
+                # assistant prose carry full URLs that resolve the real repo;
+                # without one, the number is ambiguous across repos and must not
+                # be attributed to the cwd repo.
+                if int(number) in resolved_numbers:
+                    continue
                 refs.append(
                     Ref(
                         kind="issue",
