@@ -49,6 +49,12 @@ Self-review, squash, push, open a PR, and run the Copilot review cycle, on Mozil
 
    **Then read the full diffstat and account for every file.** `git diff origin/main..HEAD --stat` — not the tail, the whole list. A file you don't recognise is the finding, and large deletion counts on a feature branch are the tell: insertions are usually yours, deletions usually aren't. Generated and vendored artifacts (lockfiles, bundles, `*.generated.*`) are the usual culprits, because build and check steps rewrite them as a side effect and a broad `git add -A <dir>` sweeps them in. Note `git add <dir>` stages tracked modifications regardless of `-A`, so the narrower habit doesn't save you — prefer staging named paths. Restore anything unintended with `git checkout origin/main -- <path>` and amend before pushing.
 
+   **If the session handled private figures** (costs, invoices, account data, anything the user keeps out of the repo), grep the whole diff for numbers, not only for the figures you know:
+   ```
+   git diff origin/main..HEAD | grep -nE '^\+.*[0-9]+\.[0-9]+'
+   ```
+   Read each hit. A search for known values misses a number you derived by hand, such as a difference between two private totals written into `plan.md` or `notes.md`. That happened once, and only the Copilot review caught it.
+
 5. **Squash all commits** on the branch into one with a comprehensive message.
 
 6. **Push the branch** to remote.

@@ -20,6 +20,12 @@ Start or resume a dev session.
 
 2. **Look for an existing session to resume.** Search the base directory for the most recent timestamped session matching the current branch (or any in-progress session). If found, read `spec.md`, `research.md`, `plan.md`, and `notes.md` for context, report the current state, and ask whether to resume the existing session or start a fresh one. If resuming, suggest the appropriate next phase and stop here.
 
+   **Then look for overlapping work outside this session.** A parallel session or a recent PR can chase the same goal, and neither side knows until both PRs exist. (In one session, a dashboard PR added a spend estimate while a cost-report PR built the same sum. They were reconciled only after one had merged.) Search with two or three terms from the task:
+   ```
+   gh pr list --state all --search "<terms>" --limit 20
+   ```
+   Also scan session directories from the last few weeks for the same terms, and ask the user whether another active session works in this area. If something overlaps, report it before brainstorm (or, in `express`, before the spec confirmation), with a proposal: share code, split scope, or stop.
+
 3. **Branch.** Check the current git branch. If on main, ask for a branch name or derive it from context (e.g., from a GitHub issue URL if provided as an extra argument). Strip prefixes like `feature/`, `fix/`, `chore/` when deriving a slug.
 
 4. **Issue context.** If a GitHub issue URL is provided, fetch it for context and use it to derive the branch name. Check the issue body for the marker `<!-- dev-session:spec -->` and remember the result:
