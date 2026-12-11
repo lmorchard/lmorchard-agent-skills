@@ -24,6 +24,7 @@ Each entry cost a round trip on the first video (December 2026 standup demo). Th
 - **The first and last paragraphs have no neighbour.** The first included 2.3 s of silence. The last included trackball noise, then a fix cut "Thanks" short. Search for speech runs, bridge dips of 0.1 s or less inside a word, and ignore runs under 0.2 s (clicks).
 - **The teleprompter key press reads as the first word.** Space at the start of the take made a short burst of sound, and 1.1 started 1.7 s early (a long pause after the title). Speech holds its level for 3 windows in a row (0.15 s) at speech peak; a key press has single, separate spikes.
 - **A re-read with no gap.** whisper can show no pause before a re-read. Compare each phrase with the first take's opening too: a near-exact repeat (≥ 0.8) counts as a restart.
+- **`snap_out` without an upper bound swallows the next paragraph.** If the gap between two paragraphs has no measured 0.35 s silence, `snap_out` skips past the next paragraph to the pause after it. Clamp `snap_out` to `<= next_start`.
 
 ## Video
 
@@ -33,6 +34,7 @@ Each entry cost a round trip on the first video (December 2026 standup demo). Th
 - **A frozen face at the end.** A long freeze shows whatever expression the speaker had. The final fade starts `end_live` after the last word.
 - **The PIP dims and rises between every paragraph.** Les found this distracting. Stay live and crossfade for short gaps. Dim only for holds of `dip_min` or more.
 - **PIP opacity under 100% read badly.** Les asked for 90%, then went back to 100%.
+- **VHS ignores `Set FontSize` after `Source common.tape`.** Put `Set FontSize` at the top of each `.tape` file (before `Source`), not inside `common.tape`.
 
 ## Audio
 

@@ -2,7 +2,6 @@
 Set Shell zsh
 Set Width 1920
 Set Height 1080
-Set FontSize 24
 Set Padding 40
 Set Theme "Catppuccin Mocha"
 Set TypingSpeed 45ms

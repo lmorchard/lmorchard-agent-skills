@@ -68,7 +68,7 @@ def synthetic():
         t += gap_after
 
     say("Hello and welcome to this short demo of the rig.", 0.2)
-    say("It runs on your own laptop with a local build.", 2.5)
+    say("It runs on your own laptop with a local build.", 0.25)
     say("Next we start the obstacle course for the agent.", 1.2)
     say("Every task gets a fresh copy of each site.", 4.0)
     say("That is the whole", 1.2)
@@ -87,7 +87,7 @@ def synthetic():
     for i, lv in enumerate([-45, -28, -45, -46, -28, -45, -47, -29]):
         levels[20 + i] = float(lv)
     expected = {
-        "1.1": {"in": 2.75, "takes": 1},
+        "1.1": {"in": 2.75, "out_before": speech[2][0] + 0.05, "takes": 1},
         "1.2": {"takes": 1},
         "2.1": {"in_after": speech[5][0] - 0.6, "takes": 2},
         "2.2": {"added": ["I really enjoyed making this little video for everyone."]},
@@ -127,7 +127,8 @@ def check(name, fixture):
                 fails.append(f"{pid} {key}: {r[key]} (want {want[key]})")
         if "in_after" in want and r["in"] < want["in_after"]:
             fails.append(f"{pid} in: {r['in']} (want after {want['in_after']})")
-        for key in ("takes", "dropped", "added"):
+        if "out_before" in want and r["out"] > want["out_before"]:
+            fails.append(f"{pid} out: {r['out']} (want before {want['out_before']})")
             if key in want and r.get(key) != want[key]:
                 fails.append(f"{pid} {key}: {r.get(key)} (want {want[key]})")
     print(f"{'FAIL' if fails else 'ok  '} {name}")

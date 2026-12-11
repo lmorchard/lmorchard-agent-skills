@@ -19,6 +19,7 @@ copy pages.json pages.json
 copy decor.html assets/decor.html
 copy env.sh env.sh
 copy gitignore .gitignore
+copy assets/theme.css assets/theme.css
 copy assets/title-card.html assets/title-card.html
 copy assets/outro-card.html assets/outro-card.html
 copy tapes/common.tape tapes/common.tape

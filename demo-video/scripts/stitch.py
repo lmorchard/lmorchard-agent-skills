@@ -28,11 +28,11 @@ out/<name>.vtt, and a soft subtitle track inside the .mp4 (captions.py).
 
 import argparse
 import json
+import math
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
-
 import beatsheet
 import captions
 import cues
@@ -141,104 +141,95 @@ def fixed_length(seg):
     return 0.0 if seg.get("stretch") else seg["duration"]
 
 
+VIDEO_EXTS = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v"}
+
+
+def resolve_backdrop(seg, ctx):
+    if seg.get("talking_head") and ctx.get("frame"):
+        return {
+            "file": ctx["frame"]["frame"],
+            "box": ctx["frame"]["box"],
+            "frame": ctx["frame"].get("overlay"),
+        }
+    return ctx.get("backdrop")
+
+
+def backdrop_input(bd, dur, ctx):
+    fps, w, h = ctx["fps"], ctx["w"], ctx["h"]
+    bg_path = ROOT / bd["file"]
+    if bg_path.suffix.lower() in VIDEO_EXTS:
+        durs = ctx.setdefault("bg_durs", {})
+        if bg_path not in durs:
+            durs[bg_path] = length(bg_path)
+        bg_dur = durs[bg_path]
+        bg_t = ctx.get("bg_t", 0.0) % bg_dur
+        loops = max(0, math.ceil((bg_t + dur + 0.2) / bg_dur) - 1)
+        return (
+            ["-stream_loop", str(loops), "-i", str(bg_path)],
+            f"[0:v]trim=start={bg_t:.3f}:duration={dur + 0.2:.3f},setpts=PTS-STARTPTS,scale={w}:{h},fps={fps}[bg]",
+        )
+    return (
+        ["-framerate", str(fps), "-loop", "1", "-i", str(bg_path)],
+        f"[0:v]scale={w}:{h},fps={fps}[bg]",
+    )
+
+
 def render(seg, dur, ctx, dest):
     fps, w, h, theme, narr = ctx["fps"], ctx["w"], ctx["h"], ctx["theme"], ctx["narr"]
+    bd = resolve_backdrop(seg, ctx)
+    if bd:
+        bx, by, bw, bh = bd.get("box", [0, 0, w, h])
+        bg_args, bg_flt = backdrop_input(bd, dur, ctx)
+        fit = f"scale={bw}:{bh}:force_original_aspect_ratio=decrease,pad={bw}:{bh}:(ow-iw)/2:(oh-ih)/2:color={SLATE},fps={fps}"
+        if seg.get("talking_head") and narr and narr["video"]:
+            live = min(dur, narr["live"])
+            fg_args = ["-ss", f"{narr['in']:.3f}", "-i", str(narr["file"])]
+            fg_flt = f"[1:v]trim=duration={live:.3f},tpad=stop_mode=clone:stop_duration={dur - live + 0.1:.3f},{fit}[fg]"
+        elif "placeholder" in seg or seg.get("talking_head"):
+            fg_args = ["-f", "lavfi", "-i", f"color=c={SLATE}:s={bw}x{bh}:r={fps}"]
+            fg_flt = f"[1:v]fps={fps}[fg]"
+        elif "image" in seg:
+            fg_args = ["-framerate", str(fps), "-loop", "1", "-i", str(ROOT / seg["image"])]
+            fg_flt = f"[1:v]{fit}[fg]"
+        elif "freeze_at" in seg:
+            still = dest.with_suffix(".png")
+            run(["-ss", str(seg["freeze_at"]), "-i", str(clip_path(seg, theme)), "-frames:v", "1", str(still)])
+            fg_args = ["-framerate", str(fps), "-loop", "1", "-i", str(still)]
+            fg_flt = f"[1:v]{fit}[fg]"
+        else:
+            speed = seg.get("speed", 1)
+            pre = f"setpts=PTS/{speed}," if speed != 1 else ""
+            fg_args = ["-ss", str(seg["in"]), "-i", str(clip_path(seg, theme))]
+            fg_flt = f"[1:v]{pre}{fit},tpad=stop_mode=clone:stop_duration=0.2[fg]"
+        ovr_args = []
+        if bd.get("frame"):
+            ovr_args = ["-framerate", str(fps), "-loop", "1", "-i", str(ROOT / bd["frame"])]
+            comp = f"{bg_flt};{fg_flt};[bg][fg]overlay={bx}:{by}:eof_action=repeat[bf];[2:v]format=rgba[ovr];[bf][ovr]overlay=0:0:eof_action=repeat,format=yuv420p[v]"
+        else:
+            comp = f"{bg_flt};{fg_flt};[bg][fg]overlay={bx}:{by}:eof_action=repeat,format=yuv420p[v]"
+        run([
+            *bg_args, *fg_args, *ovr_args,
+            "-filter_complex", comp,
+            "-map", "[v]", "-an", "-c:v", "libx264", "-crf", "20", "-preset", "veryfast",
+            "-t", f"{dur:.3f}", str(dest),
+        ])
+        return
     if seg.get("talking_head") and narr and narr["video"]:
         live = min(dur, narr["live"])  # then freeze, so a shot's end hold is still
         pre = f"trim=duration={live:.3f},tpad=stop_mode=clone:stop_duration={dur - live + 0.1:.3f},"
-        frame = ctx.get("frame")
-        if frame:
-            # The camera, scaled into the frame image's box (takes.json "talking_head").
-            bx, by, bw, bh = frame["box"]
-            run(
-                [
-                    "-framerate",
-                    str(fps),
-                    "-loop",
-                    "1",
-                    "-i",
-                    str(ROOT / frame["frame"]),
-                    "-ss",
-                    f"{narr['in']:.3f}",
-                    "-i",
-                    str(narr["file"]),
-                    "-filter_complex",
-                    f"[1:v]{pre}scale={bw}:{bh},fps={fps}[c];"
-                    f"[0:v]scale={w}:{h},fps={fps}[b];"
-                    f"[b][c]overlay={bx}:{by}:shortest=1,format=yuv420p",
-                    "-an",
-                    "-c:v",
-                    "libx264",
-                    "-crf",
-                    "20",
-                    "-preset",
-                    "veryfast",
-                    "-t",
-                    f"{dur:.3f}",
-                    str(dest),
-                ]
-            )
-            return
-        run(
-            [
-                "-ss",
-                f"{narr['in']:.3f}",
-                "-i",
-                str(narr["file"]),
-                *enc(fps, w, h, dur, pre),
-                str(dest),
-            ]
-        )
+        run(["-ss", f"{narr['in']:.3f}", "-i", str(narr["file"]), *enc(fps, w, h, dur, pre), str(dest)])
     elif "placeholder" in seg or seg.get("talking_head"):
-        run(
-            [
-                "-f",
-                "lavfi",
-                "-i",
-                f"color=c={SLATE}:s={w}x{h}:r={fps}",
-                *enc(fps, w, h, dur),
-                str(dest),
-            ]
-        )
+        run(["-f", "lavfi", "-i", f"color=c={SLATE}:s={w}x{h}:r={fps}", *enc(fps, w, h, dur), str(dest)])
     elif "image" in seg:
-        run(
-            [
-                "-loop",
-                "1",
-                "-i",
-                str(ROOT / seg["image"]),
-                *enc(fps, w, h, dur),
-                str(dest),
-            ]
-        )
+        run(["-loop", "1", "-i", str(ROOT / seg["image"]), *enc(fps, w, h, dur), str(dest)])
     elif "freeze_at" in seg:
         still = dest.with_suffix(".png")
-        run(
-            [
-                "-ss",
-                str(seg["freeze_at"]),
-                "-i",
-                str(clip_path(seg, theme)),
-                "-frames:v",
-                "1",
-                str(still),
-            ]
-        )
+        run(["-ss", str(seg["freeze_at"]), "-i", str(clip_path(seg, theme)), "-frames:v", "1", str(still)])
         run(["-loop", "1", "-i", str(still), *enc(fps, w, h, dur), str(dest)])
     else:
         speed = seg.get("speed", 1)
         pre = f"setpts=PTS/{speed}," if speed != 1 else ""
-        run(
-            [
-                "-ss",
-                str(seg["in"]),
-                "-i",
-                str(clip_path(seg, theme)),
-                *enc(fps, w, h, dur, pre),
-                str(dest),
-            ]
-        )
-
+        run(["-ss", str(seg["in"]), "-i", str(clip_path(seg, theme)), *enc(fps, w, h, dur, pre), str(dest)])
 
 def circle_mask(size, dest):
     r = size / 2
@@ -257,7 +248,7 @@ def circle_mask(size, dest):
     )
 
 
-def pip_filter(pip, voice, total, first, last, dip, fade_in):
+def pip_filter(pip, voice, total, first, last, dip, fade_in, corner="br"):
     """Circle camera inset. While the voice plays it is at "opacity". With "dip", its
     last frame then holds at hold_opacity; without it the camera stays live and full
     to the group's end (a short gap, which the shot's crossfade covers). It fades fully
@@ -281,7 +272,10 @@ def pip_filter(pip, voice, total, first, last, dip, fade_in):
     # A ring (input 3, a square image wider than the circle) sits under the circle, so
     # it fades with it. Its extra width each side moves the inset by the same amount.
     pad = pip.get("ring_pad", 0) if pip.get("ring") else 0
-    pos = f"x=W-w-{m - pad}:y=H-h-{m - pad}"
+    d = m - pad
+    x = str(d) if corner in ("tl", "bl") else f"W-w-{d}"
+    y = str(d) if corner in ("tl", "tr") else f"H-h-{d}"
+    pos = f"x={x}:y={y}"
     circle = "[c][m]alphamerge"
     if pad:
         circle += f"[cm];[3:v]format=rgba[r];[r][cm]overlay={pad}:{pad}"
@@ -372,6 +366,9 @@ def loudnorm(src, dest, target, compress=True):
     )
     err = res.stderr
     measured = float(json.loads(err[err.rindex("{") : err.rindex("}") + 1])["input_i"])
+    if not math.isfinite(measured):
+        run(["-i", str(src), "-c", "copy", str(dest)])
+        return measured
     gain = target - measured
     run(
         [
@@ -516,7 +513,7 @@ def main():
     print(f"{'group':38s} {'voice':>6} {'fixed':>6} {'hold':>6} {'total':>6}")
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
-        parts, n = [], 0
+        parts, n, bg_durs = [], 0, {}
         spans, clock = (
             [],
             0.0,
@@ -568,6 +565,13 @@ def main():
                     if p
                     else None
                 )
+                g_start = (
+                    clock
+                    + sum(t for _, t in shot_parts)
+                    - len(shot_parts) * (shot.get("crossfade") or 0)
+                )
+                bd = takes.get("backdrop")
+                use_bd = bd if (bd and shot.get("backdrop", shot["slot_type"] != "title")) else None
                 ctx = {
                     "fps": fps,
                     "w": w,
@@ -576,6 +580,9 @@ def main():
                     "narr": narr,
                     "frame": takes.get("talking_head", {}).get("frame")
                     and takes["talking_head"],
+                    "backdrop": use_bd,
+                    "bg_durs": bg_durs,
+                    "bg_t": g_start,
                 }
                 vids = []
                 for seg in g["segments"]:
@@ -585,6 +592,7 @@ def main():
                     dest = tmp / f"v{n:04d}.mp4"
                     n += 1
                     render(seg, dur, ctx, dest)
+                    ctx["bg_t"] += dur
                     vids.append(dest)
                 lst = tmp / f"l{n:04d}.txt"
                 lst.write_text("".join(f"file '{v}'\n" for v in vids))
@@ -656,8 +664,9 @@ def main():
                             "-i",
                             str(ROOT / pip_cfg["ring"]),
                         ]
+                    corner = g["segments"][0].get("pip_corner") or shot.get("pip_corner") or pip_cfg.get("corner", "br")
                     vfilter = pip_filter(
-                        pip_cfg, voice, total, gi == 0, gi == len(gs) - 1, dip, prev_dip
+                        pip_cfg, voice, total, gi == 0, gi == len(gs) - 1, dip, prev_dip, corner
                     )
                     prev_dip = dip
                 else:
@@ -736,12 +745,7 @@ def main():
                         str(part),
                     ]
                 )
-                # Each crossfade join pulls the group d seconds earlier.
-                g_start = (
-                    clock
-                    + sum(t for _, t in shot_parts)
-                    - len(shot_parts) * (shot.get("crossfade") or 0)
-                )
+                # Each crossfade join pulls the group d seconds earlier (g_start computed above).
                 if p:
                     spans.append((g_start, g_start + voice))
                     if g["cue"] in texts:

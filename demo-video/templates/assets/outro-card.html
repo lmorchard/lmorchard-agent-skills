@@ -3,23 +3,16 @@
 <head>
 <meta charset="utf-8">
 <title>Outro card</title>
-<!-- Outro card for the demo video, 1920x1080. Use the same tokens as title-card.html.
+<!-- Outro card for the demo video, 1920x1080. Shares tokens from assets/theme.css.
      Edit the text below, and put the music credit here if the licence requires it
      (takes.json "music.credit"). Record it with:
        node <skill>/scripts/record-html.mjs assets/outro-card.html captures/outro-card.mp4 7 -->
+<link rel="stylesheet" href="theme.css">
 <style>
-  :root {
-    color-scheme: dark;
-    --background: rgb(21 20 26); --foreground: rgb(241 231 248);
-    --card: rgb(35 34 43); --muted-foreground: rgb(181 174 167);
-    --brand: rgb(157 74 255); --border: rgb(88 84 104);
-    --brutal-shadow: rgb(241 231 248 / .6);
-    --success: rgb(0 210 48); --orange: rgb(255 102 0); --pink: rgb(251 40 114);
-  }
   html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
   body {
     background: var(--background); color: var(--foreground);
-    font: 32px/1.4 ui-sans-serif, system-ui, sans-serif;
+    font: 32px/1.4 var(--font-sans);
     display: grid; align-content: center; padding: 0 200px; box-sizing: border-box;
     position: relative;
   }
@@ -30,25 +23,25 @@
     background-size: 48px 48px;
   }
   .kicker {
-    font: 28px/1 ui-monospace, 'SF Mono', monospace; letter-spacing: .08em;
+    font: 28px/1 var(--font-mono); letter-spacing: .08em;
     text-transform: uppercase; color: var(--muted-foreground);
   }
   h1 {
-    margin: 28px 0 0; font-size: 112px; line-height: 1.02; letter-spacing: -.04em;
-    text-transform: uppercase; max-width: 1400px;
+    margin: 28px 0 0; font-family: var(--font-display); font-size: 112px; line-height: 1.02;
+    letter-spacing: -.04em; text-transform: uppercase; max-width: 1400px;
   }
   h1::after {
     content: ""; display: block; width: 216px; height: 14px; margin-top: 40px;
-    background: linear-gradient(to right, var(--brand) 33.33%, var(--orange) 33.33% 66.66%, var(--pink) 66.66%);
+    background: var(--bar);
   }
   .question { margin-top: 44px; font-size: 44px; color: var(--foreground); }
   .meta {
     display: inline-block; margin-top: 56px; padding: 14px 22px;
     background: var(--card); border: 2px solid var(--border); box-shadow: 4px 4px 0 var(--brutal-shadow);
-    font: 26px/1 ui-monospace, 'SF Mono', monospace; color: var(--muted-foreground);
+    font: 26px/1 var(--font-mono); color: var(--muted-foreground);
   }
   .credit {
-    margin-top: 72px; font: 24px/1.5 ui-monospace, 'SF Mono', monospace; color: var(--muted-foreground);
+    margin-top: 72px; font: 24px/1.5 var(--font-mono); color: var(--muted-foreground);
   }
   .credit a { color: var(--muted-foreground); text-decoration: none; }
   .meta b { color: var(--success); font-weight: 600; }

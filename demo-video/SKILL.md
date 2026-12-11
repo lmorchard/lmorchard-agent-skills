@@ -40,8 +40,8 @@ If `doctor.sh` names a missing tool, give Les its install line. Do not install s
 
 The templates turn on every finishing part, so the first preview already looks like the last. Agree each item with Les on day 1, and remove the ones he does not want. A finishing part added after a "final" cut costs a new round each time.
 
-- [ ] **Theme and design tokens:** dark or light, and the product's colors. Put them in `assets/title-card.html`, `assets/outro-card.html` and `assets/decor.html`.
-- [ ] **Decorations:** the camera ring (`pip.ring`), the frame around the talking head (`talking_head`), and the name tag in the first talking-head beat (the shot's `tag`). Edit the tag text in `assets/decor.html`, then run `record-decor.mjs`.
+- [ ] **Theme and design tokens:** dark or light, and the product's colors. Put them in `assets/theme.css` (shared by `title-card.html`, `outro-card.html` and `decor.html`).
+- [ ] **Decorations:** the camera ring (`pip.ring`), the frame around the talking head (`talking_head`) or continuous `backdrop` behind framed shots, and the name tag in the first talking-head beat (the shot's `tag`). Edit the tag text in `assets/decor.html`, then run `record-decor.mjs`.
 - [ ] **Title and outro cards:** the text, the presenter's name, and the music credit on the outro card if the licence requires it.
 - [ ] **Music:** the track, its licence, and `music.credit`.
 - [ ] **Captions:** on by default (a soft track and `.srt`/`.vtt` files). Where will people watch it? Google Drive and Slack need the `.srt` upload.

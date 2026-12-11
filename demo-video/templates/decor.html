@@ -9,16 +9,9 @@
        #frame  the talking-head background, 1920x1080; the camera goes in .box
        #tag    the name tag, 1920x1080 transparent; stitch slides it in
      If you move .box, copy its numbers to takes.json "talking_head": {"box": ...}.
-     Colours are the title card's tokens. -->
+     Colors and fonts come from assets/theme.css. -->
+<link rel="stylesheet" href="theme.css">
 <style>
-  :root {
-    --background: rgb(21 20 26); --foreground: rgb(241 231 248);
-    --card: rgb(35 34 43); --muted: rgb(181 174 167);
-    --brand: rgb(157 74 255); --border: rgb(88 84 104);
-    --shadow: rgb(241 231 248 / .6);
-    --orange: rgb(255 102 0); --pink: rgb(251 40 114); --success: rgb(0 210 48);
-    --bar: linear-gradient(to right, var(--brand) 33.33%, var(--orange) 33.33% 66.66%, var(--pink) 66.66%);
-  }
   html, body { margin: 0; background: transparent; }
   section { display: none; position: relative; }
   section:target { display: block; }
@@ -49,11 +42,11 @@
   #tag .card {
     position: absolute; left: 96px; top: 800px; padding: 22px 30px 20px;
     background: var(--card); border: 2px solid var(--border); box-shadow: 6px 6px 0 var(--shadow);
-    font: 600 46px/1.1 ui-sans-serif, system-ui, sans-serif; color: var(--foreground);
+    font: 600 46px/1.1 var(--font-display); color: var(--foreground);
   }
   #tag .card::before { content: ""; position: absolute; left: -2px; top: -12px; width: 216px; height: 10px; background: var(--bar); }
   #tag small {
-    display: block; margin-top: 10px; font: 500 24px/1 ui-monospace, 'SF Mono', monospace;
+    display: block; margin-top: 10px; font: 500 24px/1 var(--font-mono);
     color: var(--muted); letter-spacing: .06em; text-transform: uppercase;
   }
   #tag small b { color: var(--success); }

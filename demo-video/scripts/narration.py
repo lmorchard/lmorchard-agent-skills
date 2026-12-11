@@ -388,9 +388,8 @@ def main():
     for pid, (first, last, pin, next_start) in spans.items():
         pout = snap_out(units[last]["t1"], pauses)
         r = result[pid]
-        if pout and pout[0] > r["in"]:
-            r["out"] = round(min(pout[1], pout[0] + 0.3), 2)
-
+        if pout and r["in"] < pout[0] <= next_start:
+            r["out"] = round(min(pout[1], pout[0] + 0.3, next_start), 2)
     # The first paragraph has no phrase before it, and the last has none after it.
     # Their edges come from runs of sound that reach speech level (a peak 24 dB over the
     # floor): silence before the first word, and a quieter click or breath after the

@@ -1,5 +1,6 @@
 # One terminal clip. Render from this folder: vhs 01-example.tape
 Output ../captures/screen-02a.mp4
+Set FontSize 24
 Source common.tape
 
 Sleep 1s

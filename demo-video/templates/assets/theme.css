@@ -1,0 +1,21 @@
+/* Shared design tokens for demo-video HTML cards and decorations.
+   Replace these tokens with the product's or brand's own palette and fonts. */
+:root {
+  color-scheme: dark;
+  --background: rgb(21 20 26);
+  --foreground: rgb(241 231 248);
+  --card: rgb(35 34 43);
+  --muted-foreground: rgb(181 174 167);
+  --muted: var(--muted-foreground);
+  --brand: rgb(157 74 255);
+  --border: rgb(88 84 104);
+  --shadow: rgb(241 231 248 / .6);
+  --brutal-shadow: var(--shadow);
+  --success: rgb(0 210 48);
+  --orange: rgb(255 102 0);
+  --pink: rgb(251 40 114);
+  --bar: linear-gradient(to right, var(--brand) 33.33%, var(--orange) 33.33% 66.66%, var(--pink) 66.66%);
+  --font-sans: ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  --font-mono: ui-monospace, 'SF Mono', monospace;
+}
