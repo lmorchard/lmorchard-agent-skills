@@ -294,7 +294,7 @@ def join_shot(shot, shot_parts, tmp, n):
     if not d or len(shot_parts) < 2:
         lst = tmp / f"s{n:04d}.txt"
         lst.write_text("".join(f"file '{p}'\n" for p, _ in shot_parts))
-        out = tmp / f"shot{n:04d}.mp4"
+        out = tmp / f"shot{n:04d}.mkv"
         run(["-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(out)])
         return out
     args, chain, v, a, offset = [], [], "[0:v]", "[0:a]", 0.0
@@ -309,7 +309,7 @@ def join_shot(shot, shot_parts, tmp, n):
         chain.append(f"{a}[{i}:a]acrossfade=d={d}[a{i}]")
         v, a = f"[v{i}]", f"[a{i}]"
         offset += total - d
-    out = tmp / f"shot{n:04d}.mp4"
+    out = tmp / f"shot{n:04d}.mkv"
     run(
         [
             *args,
@@ -328,7 +328,7 @@ def join_shot(shot, shot_parts, tmp, n):
             "-pix_fmt",
             "yuv420p",
             "-c:a",
-            "aac",
+            "pcm_s16le",
             "-ac",
             "2",
             "-ar",
@@ -366,8 +366,12 @@ def loudnorm(src, dest, target, compress=True):
     )
     err = res.stderr
     measured = float(json.loads(err[err.rindex("{") : err.rindex("}") + 1])["input_i"])
+    aac = ["-c:a", "aac", "-b:a", "192k", "-ar", "48000"]
+    pcm = ["-c:a", "pcm_s16le", "-ac", "2", "-ar", "48000"]
+    acodec = aac if dest.suffix == ".mp4" else pcm
     if not math.isfinite(measured):
-        run(["-i", str(src), "-c", "copy", str(dest)])
+        copy_a = aac if dest.suffix == ".mp4" else ["-c:a", "copy"]
+        run(["-i", str(src), "-c:v", "copy", *copy_a, str(dest)])
         return measured
     gain = target - measured
     run(
@@ -378,12 +382,7 @@ def loudnorm(src, dest, target, compress=True):
             "copy",
             "-af",
             f"{pre}volume={gain:.2f}dB,alimiter=limit=0.84:attack=2:release=60:level=disabled",
-            "-c:a",
-            "aac",
-            "-b:a",
-            "192k",
-            "-ar",
-            "48000",
+            *acodec,
             str(dest),
         ]
     )
@@ -430,9 +429,9 @@ def mix_music(src, dest, music, total, spans):
             "-c:v",
             "copy",
             "-c:a",
-            "aac",
-            "-b:a",
-            "192k",
+            "pcm_s16le",
+            "-ac",
+            "2",
             "-ar",
             "48000",
             str(dest),
@@ -612,7 +611,7 @@ def main():
                 )
 
                 # Audio (the paragraph, or silence) and the PIP inset, for the whole group.
-                part = tmp / f"p{n:04d}.mp4"
+                part = tmp / f"p{n:04d}.mkv"
                 args = ["-i", str(gvid)]
                 pip = p and rec_video and shot["slot_type"].startswith("pip_")
                 # A short gap after the voice keeps the PIP live and full (no dip to hold opacity).
@@ -735,7 +734,7 @@ def main():
                         "-preset",
                         "veryfast",
                         "-c:a",
-                        "aac",
+                        "pcm_s16le",
                         "-ac",
                         "2",
                         "-ar",
@@ -775,8 +774,14 @@ def main():
                     "0",
                     "-i",
                     str(listing),
-                    "-c",
+                    "-c:v",
                     "copy",
+                    "-c:a",
+                    "aac",
+                    "-b:a",
+                    "192k",
+                    "-ar",
+                    "48000",
                     str(out),
                 ]
             )
@@ -784,7 +789,7 @@ def main():
             if caps:
                 print(f"{captions.finish(out, caps)}  {len(caps)} captions, also .vtt")
         else:
-            joined = tmp / "joined.mp4"
+            joined = tmp / "joined.mkv"
             run(
                 [
                     "-f",
@@ -804,7 +809,7 @@ def main():
                 music = None
             if music and not a.no_music:
                 # Voice first to a known level, then the bed under it, then the final level.
-                voiced, mixed = tmp / "voiced.mp4", tmp / "mixed.mp4"
+                voiced, mixed = tmp / "voiced.mkv", tmp / "mixed.mkv"
                 before = loudnorm(joined, voiced, LOUDNESS - 2)
                 mix_music(voiced, mixed, music, length(voiced), spans)
                 loudnorm(mixed, out, LOUDNESS, compress=False)
