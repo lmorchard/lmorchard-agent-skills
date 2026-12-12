@@ -23,6 +23,7 @@ Scripts live in `scripts/` next to this file. Below, `$SKILL` means this skill's
 | 7. Animatic | `make animatic` (`stitch.py --no-narration`) | a picture-only preview timed from word counts |
 | 8. Narration take | `make mic-check TAKE=…` on a 10 s test, then `make prompter`, then the human records one continuous file (OBS) | `captures/<take>.mkv` |
 | 9. Split the take | `make split TAKE="captures/<take>.mkv"` (`narration.py`) | `narration/map.json`, with a report |
+| 9b. Audition cuts | `make audition` (`audition.py`) | local browser page to play `[in..out]` or `±1s` per paragraph before rendering |
 | 10. Preview | `make preview` (`stitch.py`) | `out/preview-NN.mp4`, with a report; with a take, captions from the `beats.md` text: `out/preview-NN.srt`, `.vtt`, and a soft subtitle track in the `.mp4` (`captions.py`). Never burned in. Google Drive and Slack ignore the track: upload the `.srt` to Drive |
 
 The project `Makefile` (from `init.sh`) wraps the Python scripts. `make help` lists the commands.
@@ -92,6 +93,8 @@ Everything else is for people: direction, shot lists, timing notes. Each paragra
 `narration.py` prints, per paragraph: in, out, length, two scores and the words heard. `score` is the part of the heard words that is in the script. `cover` is the part of the script that was heard. `LOW` (either score under 0.5) or `MISSING` means: check that paragraph. A low score is often only extra words that Les added. `(take N)` means that it found a re-read.
 
 Under a paragraph, `DROPPED` names a script sentence that is not in the cut: a bad cut or a skipped line. `ADDED` names a sentence in the cut that is not in the script: an ad-lib, or a script edit after the take. Each one needs a decision: fix the cut, change the script, or accept it. Short sentences (under 4 content words) are not checked, because whisper mishears them.
+
+Run `make audition` right after `make split` to click-to-play each paragraph's cut `[in..out]` (or `±1s` context) against `beats.md` and `heard` text before rendering a full preview.
 
 `stitch.py` prints, per cue group: voice length, fixed picture length, hold and total. "picture longer than voice" means: shorten or speed up that group's clips, or move a cut. Then a PIP that dims may show (see `dip_min`).
 
