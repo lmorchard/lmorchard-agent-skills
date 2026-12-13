@@ -475,6 +475,9 @@ def main():
     ap.add_argument(
         "--no-narration", action="store_true", help="ignore narration/map.json"
     )
+    ap.add_argument(
+        "--scratch", action="store_true", help="use narration/scratch-map.json (TTS stand-in)"
+    )
     a = ap.parse_args()
     fps, (w, h) = takes["fps"], takes["resolution"]
     shots = [s for s in takes["shots"] if not a.beat or s["beat_id"] == a.beat]
@@ -482,13 +485,14 @@ def main():
         sys.exit(f"no beat {a.beat}")
 
     nmap, rec, rec_video = {}, None, False
-    map_file = ROOT / "narration/map.json"
+    map_file = ROOT / ("narration/scratch-map.json" if a.scratch else "narration/map.json")
     if map_file.exists() and not a.no_narration:
         m = json.loads(map_file.read_text())
         nmap, rec = m["paragraphs"], (ROOT / m["recording"])
         rec_video = bool(probe(rec, "stream=codec_type", "v:0"))
+        kind = "scratch" if a.scratch else "narration"
         print(
-            f"narration: {rec.name} ({len(nmap)} paragraphs){'' if rec_video else ', audio only'}"
+            f"{kind}: {rec.name} ({len(nmap)} paragraphs){'' if rec_video else ', audio only'}"
         )
 
     # The beat sheet: check the cues, and estimate voice time for paragraphs with no take.

@@ -2,7 +2,7 @@
 SKILL ?= $(HOME)/.agents/skills/demo-video/scripts
 TAKE ?=
 
-.PHONY: help check sync sync-write prompter audition mic-check animatic split preview final test-split
+.PHONY: help check sync sync-write prompter audition mic-check animatic scratch split preview final test-split
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
@@ -26,6 +26,10 @@ mic-check: ## Before the take: make mic-check TAKE="captures/<10 s test>.mkv"
 
 animatic: ## Picture-only preview, timed from word counts
 	python3 $(SKILL)/stitch.py --no-narration
+scratch: ## Stand-in TTS narration + preview (macOS say)
+	python3 $(SKILL)/scratch.py
+	python3 $(SKILL)/stitch.py --scratch
+
 
 split: ## Split a narration take: make split TAKE="captures/<file>.mkv"
 	@test -n "$(TAKE)" || { echo 'usage: make split TAKE="captures/<file>.mkv"'; exit 2; }

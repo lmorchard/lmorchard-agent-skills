@@ -21,6 +21,7 @@ Scripts live in `scripts/` next to this file. Below, `$SKILL` means this skill's
 | 5. Edit list | `takes/takes.json` (edit by hand) | Shots, segments, cues, and every tuning value |
 | 6. Cue check | `make check`; after a script edit `make sync`, then `make sync-write` | cues in step with `beats.md` |
 | 7. Animatic | `make animatic` (`stitch.py --no-narration`) | a picture-only preview timed from word counts |
+| 7b. Scratch TTS | `make scratch` (`scratch.py` + `stitch.py --scratch`) | optional macOS `say` stand-in narration + `assets/scratch-head.png` |
 | 8. Narration take | `make mic-check TAKE=…` on a 10 s test, then `make prompter`, then the human records one continuous file (OBS) | `captures/<take>.mkv` |
 | 9. Split the take | `make split TAKE="captures/<take>.mkv"` (`narration.py`) | `narration/map.json`, with a report |
 | 9b. Audition cuts | `make audition` (`audition.py`) | local browser page to play `[in..out]` or `±1s` per paragraph before rendering |
