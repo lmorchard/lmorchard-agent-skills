@@ -24,11 +24,10 @@ def wav_duration(path):
     with wave.open(str(path), "rb") as w:
         return w.getnframes() / float(w.getframerate())
 
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--project", default=".", help="project folder (default: cwd)")
-    ap.add_argument("--voice", default="Samantha", help="macOS say voice (default: Samantha)")
+    ap.add_argument("--voice", default="Daniel", help="macOS say voice (default: Daniel)")
     ap.add_argument("--rate", type=int, default=None, help="speaking rate in WPM (default: takes.json narration.wpm or 168)")
     ap.add_argument("--still", default=None, help="optional portrait image for talking-head / PIP stand-in")
     a = ap.parse_args()
