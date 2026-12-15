@@ -55,6 +55,12 @@ Self-review, squash, push, open a PR, and run the Copilot review cycle, on Mozil
    ```
    Read each hit. A search for known values misses a number you derived by hand, such as a difference between two private totals written into `plan.md` or `notes.md`. That happened once, and only the Copilot review caught it.
 
+   **Then grep the whole diff for private places, whatever the session handled.** Session docs (`research.md`, `notes.md`) collect where things live on the user's machine and network: home paths, personal repos, host names, and the files that hold keys.
+   ```
+   git diff origin/main..HEAD | grep -nE '^\+.*(~/|/Users/|/home/|\.config/|\.ssh/|[A-Za-z0-9-]+\.(local|lan|internal|home)\b|homelab)'
+   ```
+   Read each hit. A shared env-file path that the repo docs already name can stay. A personal host, a personal repo path, or the location of a key goes, or becomes a general description ("a self-hosted gateway"). The squash in step 5 then keeps it out of the branch history. Once, research.md named a home-lab host and the two files that held the user's API key; a manual read at PR time caught it.
+
 5. **Squash all commits** on the branch into one with a comprehensive message.
 
 6. **Push the branch** to remote.
