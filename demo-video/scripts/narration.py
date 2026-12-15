@@ -33,6 +33,7 @@ from pathlib import Path
 
 import align as ctc_align
 import beatsheet
+import second_opinion
 ROOT = Path.cwd()  # the project folder; main() sets it
 OUT = ROOT / "narration"
 
@@ -57,6 +58,7 @@ S = {
     "speech_peak_db": 24,  # a run of sound that peaks this far over the floor is speech
     "elide": ["um", "uh"],  # fillers to detect and cut via CTC forced alignment
     "ctc_model": str(ctc_align.DEFAULT_MODEL),
+    "parakeet_model": str(second_opinion.DEFAULT_MODEL),
 }
 
 
@@ -478,6 +480,27 @@ def main():
             if align_wav.exists():
                 align_wav.unlink()
 
+    if result and recording.exists() and second_opinion.available(S["parakeet_model"]):
+        so_jobs = [
+            {"id": pid, "in": r["in"], "out": r["out"]}
+            for pid, r in result.items()
+            if second_opinion.needs_second_opinion(r, script[pid], sentences, norm_words)
+        ]
+        if so_jobs:
+            so_wav = OUT / "so.wav"
+            try:
+                subprocess.run(
+                    ["ffmpeg", "-v", "error", "-y", "-i", str(recording), "-vn", "-ac", "1", "-ar", "16000", str(so_wav)],
+                    check=True,
+                )
+                opinions = second_opinion.transcribe_with_venv(so_wav, so_jobs, S["parakeet_model"])
+                for pid, txt in opinions.items():
+                    if txt:
+                        result[pid]["second_opinion"] = txt
+            finally:
+                if so_wav.exists():
+                    so_wav.unlink()
+
     unmatched = [u["text"] for u, a in zip(units, assign) if a is None]
     (OUT / "map.json").write_text(
         json.dumps(
@@ -510,6 +533,8 @@ def main():
             print(f"{'':37}DROPPED (in the script, not heard): {t[:70]}")
         for t in r["added"]:
             print(f"{'':37}ADDED (heard, not in the script): {t[:70]}")
+        if r.get("second_opinion"):
+            print(f"{'':37}2ND OP (Parakeet): {r['second_opinion'][:70]}")
     if unmatched:
         print(
             f"\nnot placed ({len(unmatched)} phrases): "
