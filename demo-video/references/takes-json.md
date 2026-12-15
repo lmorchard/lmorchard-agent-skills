@@ -75,6 +75,8 @@ The chain is: denoise → compress → one fixed gain to `loudness` → limiter 
 | `speech_peak_db` | 24 | A run of sound that peaks this far over the floor is speech |
 | `wpm` | 160 | Speaking rate, for the voice estimate in `cues.py check` and in the animatic. Measure it from a take: words ÷ voice minutes |
 | `pause`, `beat_pause` | 2.5, 4.0 | Teleprompter countdowns: the pause between paragraphs, and between beats |
+| `elide` | `["um", "uh"]` | Fillers to detect and cut via optional CTC forced alignment (`align.py`) |
+| `ctc_model` | `~/.cache/demo-video/sherpa-onnx-nemo-ctc-en-conformer-small` | Optional CTC model directory for forced word alignment |
 
 ## pip
 

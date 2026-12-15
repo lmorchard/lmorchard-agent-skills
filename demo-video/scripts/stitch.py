@@ -33,9 +33,60 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+import align
 import beatsheet
 import captions
 import cues
+
+CUT_FADE = 0.015
+
+
+def keeps_for(p):
+    return align.keep_spans(p["in"], p["out"], p["cuts"]) if p.get("cuts") else [(p["in"], p["out"])]
+
+
+def keeps_voice_len(keeps):
+    if len(keeps) == 1:
+        return keeps[0][1] - keeps[0][0]
+    fades = sum(min(CUT_FADE, (b - a) * 0.4) for a, b in keeps[1:])
+    return sum(b - a for a, b in keeps) - fades
+
+
+def keeps_audio_filter(keeps, voice, total):
+    if len(keeps) == 1:
+        return f"[1:a]atrim=0:{voice:.3f},aresample=48000,apad,atrim=0:{total:.3f}[a]"
+    k_min = keeps[0][0]
+    n = len(keeps)
+    splits = "".join(f"[ak{i}]" for i in range(n))
+    parts = [f"[1:a]asplit={n}{splits}"]
+    for i, (a, b) in enumerate(keeps):
+        parts.append(f"[ak{i}]atrim=start={a - k_min:.3f}:end={b - k_min:.3f},asetpts=PTS-STARTPTS[as{i}]")
+    cur = "[as0]"
+    for i in range(1, n):
+        d = min(CUT_FADE, (keeps[i][1] - keeps[i][0]) * 0.4)
+        nxt = "[am]" if i == n - 1 else f"[ax{i}]"
+        parts.append(f"{cur}[as{i}]acrossfade=d={d:.3f}:c1=tri:c2=tri{nxt}")
+        cur = nxt
+    parts.append(f"[am]aresample=48000,apad,atrim=0:{total:.3f}[a]")
+    return ";".join(parts)
+
+
+def keeps_video_filter(keeps, live):
+    """Returns (prefix_chains_with_semicolon_or_empty, input_pad, trim_prefix)."""
+    if not keeps or len(keeps) == 1:
+        return "", "[1:v]", f"trim=duration={live:.3f},"
+    k_min = keeps[0][0]
+    tail_ext = max(0.0, live - keeps_voice_len(keeps))
+    n = len(keeps)
+    splits = "".join(f"[vk{i}]" for i in range(n))
+    parts = [f"[1:v]split={n}{splits}"]
+    ins = []
+    for i, (a, b) in enumerate(keeps):
+        end = b + (tail_ext if i == n - 1 else 0.0)
+        parts.append(f"[vk{i}]trim=start={a - k_min:.3f}:end={end - k_min:.3f},setpts=PTS-STARTPTS[vs{i}]")
+        ins.append(f"[vs{i}]")
+    parts.append(f"{''.join(ins)}concat=n={n}:v=1:a=0[vk]")
+    return ";".join(parts) + ";", "[vk]", ""
 
 ROOT = Path.cwd()  # the project folder; main() sets it
 
@@ -184,7 +235,8 @@ def render(seg, dur, ctx, dest):
         if seg.get("talking_head") and narr and narr["video"]:
             live = min(dur, narr["live"])
             fg_args = ["-ss", f"{narr['in']:.3f}", "-i", str(narr["file"])]
-            fg_flt = f"[1:v]trim=duration={live:.3f},tpad=stop_mode=clone:stop_duration={dur - live + 0.1:.3f},{fit}[fg]"
+            vpre, vpad, vtrim = keeps_video_filter(narr.get("keeps"), live)
+            fg_flt = f"{vpre}{vpad}{vtrim}tpad=stop_mode=clone:stop_duration={dur - live + 0.1:.3f},{fit}[fg]"
         elif "placeholder" in seg or seg.get("talking_head"):
             fg_args = ["-f", "lavfi", "-i", f"color=c={SLATE}:s={bw}x{bh}:r={fps}"]
             fg_flt = f"[1:v]fps={fps}[fg]"
@@ -216,8 +268,18 @@ def render(seg, dur, ctx, dest):
         return
     if seg.get("talking_head") and narr and narr["video"]:
         live = min(dur, narr["live"])  # then freeze, so a shot's end hold is still
-        pre = f"trim=duration={live:.3f},tpad=stop_mode=clone:stop_duration={dur - live + 0.1:.3f},"
-        run(["-ss", f"{narr['in']:.3f}", "-i", str(narr["file"]), *enc(fps, w, h, dur, pre), str(dest)])
+        keeps = narr.get("keeps")
+        if keeps and len(keeps) > 1:
+            vpre, vpad, _ = keeps_video_filter(keeps, live)
+            run([
+                "-ss", f"{narr['in']:.3f}", "-i", str(narr["file"]),
+                "-filter_complex", f"{vpre}{vpad}tpad=stop_mode=clone:stop_duration={dur - live + 0.1:.3f},{vf(fps, w, h)}[v]",
+                "-map", "[v]", "-an", "-c:v", "libx264", "-crf", "20", "-preset", "veryfast",
+                "-t", f"{dur:.3f}", str(dest),
+            ])
+        else:
+            pre = f"trim=duration={live:.3f},tpad=stop_mode=clone:stop_duration={dur - live + 0.1:.3f},"
+            run(["-ss", f"{narr['in']:.3f}", "-i", str(narr["file"]), *enc(fps, w, h, dur, pre), str(dest)])
     elif "placeholder" in seg or seg.get("talking_head"):
         run(["-f", "lavfi", "-i", f"color=c={SLATE}:s={w}x{h}:r={fps}", *enc(fps, w, h, dur), str(dest)])
     elif "image" in seg:
@@ -248,7 +310,7 @@ def circle_mask(size, dest):
     )
 
 
-def pip_filter(pip, voice, total, first, last, dip, fade_in, corner="br"):
+def pip_filter(pip, voice, total, first, last, dip, fade_in, corner="br", keeps=None):
     """Circle camera inset. While the voice plays it is at "opacity". With "dip", its
     last frame then holds at hold_opacity; without it the camera stays live and full
     to the group's end (a short gap, which the shot's crossfade covers). It fades fully
@@ -269,6 +331,7 @@ def pip_filter(pip, voice, total, first, last, dip, fade_in, corner="br"):
     if dip:
         full += f",fade=t=out:st={voice:.3f}:d={f}:alpha=1"
     live = voice if dip else total
+    vpre, vpad, _ = keeps_video_filter(keeps, live)
     # A ring (input 3, a square image wider than the circle) sits under the circle, so
     # it fades with it. Its extra width each side moves the inset by the same amount.
     pad = pip.get("ring_pad", 0) if pip.get("ring") else 0
@@ -280,7 +343,7 @@ def pip_filter(pip, voice, total, first, last, dip, fade_in, corner="br"):
     if pad:
         circle += f"[cm];[3:v]format=rgba[r];[r][cm]overlay={pad}:{pad}"
     return (
-        f"[1:v]crop={cw}:{ch}:{cx}:{cy},scale={size}:{size},fps=60,"
+        f"{vpre}{vpad}crop={cw}:{ch}:{cx}:{cy},scale={size}:{size},fps=60,"
         f"tpad=stop_mode=clone:stop_duration={max(0.0, total - live) + 0.5:.3f},format=rgba[c];"
         f"[2:v]format=gray,scale={size}:{size}[m];{circle},split[h0][f0];"
         f"{half}[half];{full}[full];[0:v][half]overlay={pos}:eof_action=repeat[t1];[t1][full]overlay={pos}:eof_action=repeat[v]"
@@ -529,7 +592,8 @@ def main():
             shot_parts, prev_dip = [], False
             for gi, g in enumerate(gs):
                 p = nmap.get(g["cue"]) if g["cue"] else None
-                voice = (p["out"] - p["in"]) if p else 0.0
+                keeps = keeps_for(p) if p else None
+                voice = keeps_voice_len(keeps) if keeps else 0.0
                 fixed = sum(fixed_length(s) for s in g["segments"])
                 stretch = [s for s in g["segments"] if s.get("stretch")]
                 # A shot's fade_out starts right after the last word (live for END_LIVE, then frozen).
@@ -560,7 +624,8 @@ def main():
                 narr = (
                     {
                         "file": rec,
-                        "in": p["in"],
+                        "in": keeps[0][0],
+                        "keeps": keeps,
                         "len": voice,
                         "video": rec_video,
                         "live": voice + (END_LIVE if ends_shot else TAIL),
@@ -623,16 +688,16 @@ def main():
                     total - voice >= pip_cfg["dip_min"] or not shot.get("crossfade")
                 )
                 if p:
-                    clip = voice if (dip or not pip) else total
+                    clip_span = (keeps[-1][1] - keeps[0][0]) + max(0.0, (total - voice) if (pip and not dip) else 0.0)
                     args += [
                         "-ss",
-                        f"{p['in']:.3f}",
+                        f"{keeps[0][0]:.3f}",
                         "-t",
-                        f"{clip:.3f}",
+                        f"{clip_span + 0.2:.3f}",
                         "-i",
                         str(rec),
                     ]
-                    afilter = f"[1:a]atrim=0:{voice:.3f},aresample=48000,apad,atrim=0:{total:.3f}[a]"
+                    afilter = keeps_audio_filter(keeps, voice, total)
                 else:
                     args += [
                         "-f",
@@ -669,7 +734,7 @@ def main():
                         ]
                     corner = g["segments"][0].get("pip_corner") or shot.get("pip_corner") or pip_cfg.get("corner", "br")
                     vfilter = pip_filter(
-                        pip_cfg, voice, total, gi == 0, gi == len(gs) - 1, dip, prev_dip, corner
+                        pip_cfg, voice, total, gi == 0, gi == len(gs) - 1, dip, prev_dip, corner, keeps=keeps
                     )
                     prev_dip = dip
                 else:
@@ -753,7 +818,12 @@ def main():
                     spans.append((g_start, g_start + voice))
                     if g["cue"] in texts:
                         caps += captions.timed(
-                            texts[g["cue"]], p.get("words"), p["in"], g_start, voice
+                            texts[g["cue"]],
+                            p.get("aligned_words") or p.get("words"),
+                            keeps[0][0],
+                            g_start,
+                            voice,
+                            keeps=keeps if len(keeps) > 1 else None,
                         )
                 shot_parts.append((part, total))
             parts.append(join_shot(shot, shot_parts, tmp, n))

@@ -23,7 +23,7 @@ Scripts live in `scripts/` next to this file. Below, `$SKILL` means this skill's
 | 7. Animatic | `make animatic` (`stitch.py --no-narration`) | a picture-only preview timed from word counts |
 | 7b. Scratch TTS | `make scratch` (`scratch.py` + `stitch.py --scratch`) | optional macOS `say` stand-in narration + `assets/scratch-head.png` |
 | 8. Narration take | `make mic-check TAKE=…` on a 10 s test, then `make prompter`, then the human records one continuous file (OBS) | `captures/<take>.mkv` |
-| 9. Split the take | `make split TAKE="captures/<take>.mkv"` (`narration.py`) | `narration/map.json`, with a report |
+| 9. Split the take | `make split TAKE="captures/<take>.mkv"` (`narration.py`) | `narration/map.json`, with a report (and optional CTC word timing + filler `cuts` via `align.py`) |
 | 9b. Audition cuts | `make audition` (`audition.py`) | local browser page to play `[in..out]` or `±1s` per paragraph before rendering |
 | 10. Preview | `make preview` (`stitch.py`) | `out/preview-NN.mp4`, with a report; with a take, captions from the `beats.md` text: `out/preview-NN.srt`, `.vtt`, and a soft subtitle track in the `.mp4` (`captions.py`). Never burned in. Google Drive and Slack ignore the track: upload the `.srt` to Drive |
 

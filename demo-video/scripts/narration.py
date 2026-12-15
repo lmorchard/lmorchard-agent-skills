@@ -31,8 +31,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import align as ctc_align
 import beatsheet
-
 ROOT = Path.cwd()  # the project folder; main() sets it
 OUT = ROOT / "narration"
 
@@ -55,6 +55,8 @@ S = {
     "min_pause": 0.35,  # a quiet run this long is a pause
     "speech_db": 15,  # a window this far over the floor is sound (first/last word search)
     "speech_peak_db": 24,  # a run of sound that peaks this far over the floor is speech
+    "elide": ["um", "uh"],  # fillers to detect and cut via CTC forced alignment
+    "ctc_model": str(ctc_align.DEFAULT_MODEL),
 }
 
 
@@ -445,6 +447,37 @@ def main():
         cover, dropped, added = compare(" ".join(said), script[pid])
         r.update(cover=round(cover, 2), dropped=dropped, added=added)
 
+    aligned_count = 0
+    if result and recording.exists() and ctc_align.available(S["ctc_model"]):
+        align_wav = OUT / "align.wav"
+        try:
+            subprocess.run(
+                ["ffmpeg", "-v", "error", "-y", "-i", str(recording), "-vn", "-ac", "1", "-ar", str(ctc_align.SR), str(align_wav)],
+                check=True,
+            )
+            jobs = [
+                {
+                    "id": pid,
+                    "in": r["in"],
+                    "out": r["out"],
+                    "text": script[pid],
+                    "words": r["words"],
+                    "elide": S.get("elide", []),
+                }
+                for pid, r in result.items()
+            ]
+            aligned = ctc_align.align_with_venv(align_wav, jobs, S["ctc_model"])
+            for pid, res in aligned.items():
+                if res.get("aligned_words"):
+                    result[pid]["aligned_words"] = res["aligned_words"]
+                    result[pid]["align_score"] = res.get("align_score", 0.0)
+                    aligned_count += 1
+                if res.get("cuts"):
+                    result[pid]["cuts"] = res["cuts"]
+        finally:
+            if align_wav.exists():
+                align_wav.unlink()
+
     unmatched = [u["text"] for u, a in zip(units, assign) if a is None]
     (OUT / "map.json").write_text(
         json.dumps(
@@ -482,8 +515,9 @@ def main():
             f"\nnot placed ({len(unmatched)} phrases): "
             + " | ".join(t[:40] for t in unmatched[:8])
         )
+    if aligned_count:
+        print(f"ctc-align: {aligned_count}/{len(result)} paragraphs timed")
     print(f"\n{OUT / 'map.json'}")
-
 
 if __name__ == "__main__":
     main()

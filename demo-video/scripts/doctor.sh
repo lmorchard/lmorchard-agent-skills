@@ -15,4 +15,11 @@ check "whisper model" "test -f '$MODEL'" "curl -L -o '$MODEL' --create-dirs http
 check node "command -v node" "brew install node"
 check playwright "test -d '$SKILL/scripts/node_modules/playwright'" "cd '$SKILL/scripts' && npm install && npx playwright install chromium"
 check vhs "command -v vhs" "brew install vhs (only for terminal clips)"
+CTC_PY="${CTC_VENV:-$HOME/.cache/demo-video/align-venv}/bin/python3"
+CTC_DIR="${CTC_MODEL:-$HOME/.cache/demo-video/sherpa-onnx-nemo-ctc-en-conformer-small}"
+if [ -x "$CTC_PY" ] && [ -f "$CTC_DIR/model.onnx" -o -f "$CTC_DIR/model.int8.onnx" ]; then
+  echo "  ok       ctc aligner (optional)"
+else
+  echo "  optional ctc aligner: uv venv ~/.cache/demo-video/align-venv && uv pip install --python ~/.cache/demo-video/align-venv/bin/python3 onnxruntime kaldi-native-fbank numpy (plus sherpa-onnx-nemo-ctc-en-conformer-small)"
+fi
 exit $missing

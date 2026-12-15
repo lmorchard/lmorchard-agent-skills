@@ -15,6 +15,7 @@ import re
 import subprocess
 from pathlib import Path
 
+import align
 LINE = 42  # characters per caption line; two lines per caption
 MIN_SHOW = 1.0  # seconds a caption stays up, at least
 END_PAD = 0.3  # a caption stays this long after its last word, if there is time
@@ -84,12 +85,13 @@ def two_lines(text):
     return text[:cut] + "\n" + text[cut + 1 :]
 
 
-def timed(text, heard, take_in, start, voice):
+def timed(text, heard, take_in, start, voice, keeps=None):
     """Captions for one paragraph: [(start, end, text)] on the output timeline.
 
-    text: the script paragraph. heard: [[t0, t1, word]] in recording seconds (from
+    text: the script paragraph. heard: [[t0, t1, word, ...]] in recording seconds (from
     narration/map.json). take_in: the paragraph's in point in the recording. start: the
-    group's start on the output timeline. voice: the paragraph's length."""
+    group's start on the output timeline. voice: the paragraph's length.
+    keeps: optional [(k0, k1), ...] kept sub-spans when fillers/stumbles were cut."""
     # An em dash with no spaces ("definition—we") is spaced, so a line can break there.
     words = re.sub(r"(?<=\S)—(?=\S)", " — ", text).split()
     if not words:
@@ -97,6 +99,7 @@ def timed(text, heard, take_in, start, voice):
     n = len(words)
     t0 = [None] * n
     t1 = [None] * n
+    to_rel = (lambda t: align.remap_time(t, keeps)) if keeps else (lambda t: t - take_in)
     if heard:
         sm = difflib.SequenceMatcher(
             None, [norm(w) for w in words], [norm(h[2]) for h in heard], autojunk=False
@@ -104,8 +107,7 @@ def timed(text, heard, take_in, start, voice):
         for blk in sm.get_matching_blocks():
             for i in range(blk.size):
                 h = heard[blk.b + i]
-                t0[blk.a + i], t1[blk.a + i] = h[0] - take_in, h[1] - take_in
-    # Unheard words: spread evenly between the known times around them.
+                t0[blk.a + i], t1[blk.a + i] = to_rel(h[0]), to_rel(h[1])
     known = [i for i in range(n) if t0[i] is not None]
     if not known:
         t0 = [voice * i / n for i in range(n)]
