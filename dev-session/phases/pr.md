@@ -27,6 +27,7 @@ Self-review, squash, push, open a PR, and run the Copilot review cycle, on Mozil
    - **Test gaps:** new behavior without tests, changed behavior that existing tests don't cover
    - **Convention violations:** bare error strings, imports inside functions, undeclared attributes
    - **Doc gaps:** new config options not documented, CLAUDE.md key files list stale
+   - **Other readers of a changed setting:** if the diff changes a default, or what an env variable or config key means, grep the whole repo for every reader of that name, not only the package you changed. Sibling packages often fall back to another package's variable. List the readers in the PR body and fix or note each one. A judge default once moved to a model that a sibling package could not call, and that package fell back to the judge's variable.
    - **Premise corrections:** if self-review, or later a review comment, overturns a premise from `spec.md` or `research.md`, grep all the session docs (`spec.md`, `research.md`, `plan.md`, `notes.md`) for every restatement of it. Correct each one and mark it as revised. Fixing only the spec leaves stale copies for reviewers to find.
 
    Then an **adversarial pass, by a fresh subagent, by default.** A correctness read by the author misses what an outside reviewer finds. The author wrote the tests around their own assumptions, so their pass inherits the same blind spots. Dispatch a `general-purpose` subagent that has none of the session's context:
