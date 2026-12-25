@@ -57,7 +57,9 @@ def test_live_ctc_aligner():
         wav_path = Path(d) / "test.wav"
         sr = 16000
         samples = [
-            int(1000 * math.sin(2 * math.pi * 440 * i / sr)) if 0.3 * sr <= i <= 1.2 * sr else 0
+            int(1000 * math.sin(2 * math.pi * 440 * i / sr))
+            if 0.3 * sr <= i <= 1.2 * sr
+            else 0
             for i in range(2 * sr)
         ]
         with wave.open(str(wav_path), "wb") as w:
@@ -67,7 +69,16 @@ def test_live_ctc_aligner():
             w.writeframes(struct.pack(f"<{len(samples)}h", *samples))
         res = align.align_with_venv(
             wav_path,
-            [{"id": "1.1", "in": 0.0, "out": 2.0, "text": "hello world", "words": [], "elide": []}],
+            [
+                {
+                    "id": "1.1",
+                    "in": 0.0,
+                    "out": 2.0,
+                    "text": "hello world",
+                    "words": [],
+                    "elide": [],
+                }
+            ],
         )
         words = res["1.1"]["aligned_words"]
         assert len(words) == 2 and [w[2] for w in words] == ["hello", "world"], words

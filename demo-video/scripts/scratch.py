@@ -24,12 +24,24 @@ def wav_duration(path):
     with wave.open(str(path), "rb") as w:
         return w.getnframes() / float(w.getframerate())
 
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--project", default=".", help="project folder (default: cwd)")
-    ap.add_argument("--voice", default="Daniel", help="macOS say voice (default: Daniel)")
-    ap.add_argument("--rate", type=int, default=None, help="speaking rate in WPM (default: takes.json narration.wpm or 168)")
-    ap.add_argument("--still", default=None, help="optional portrait image for talking-head / PIP stand-in")
+    ap.add_argument(
+        "--voice", default="Daniel", help="macOS say voice (default: Daniel)"
+    )
+    ap.add_argument(
+        "--rate",
+        type=int,
+        default=None,
+        help="speaking rate in WPM (default: takes.json narration.wpm or 168)",
+    )
+    ap.add_argument(
+        "--still",
+        default=None,
+        help="optional portrait image for talking-head / PIP stand-in",
+    )
     a = ap.parse_args()
 
     root = Path(a.project).resolve()
@@ -61,7 +73,21 @@ def main():
         tmp = Path(tmp)
         gap_wav = tmp / "gap.wav"
         subprocess.run(
-            ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-t", str(gap), "-i", "anullsrc=r=48000:cl=stereo", "-c:a", "pcm_s16le", str(gap_wav)],
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-y",
+                "-f",
+                "lavfi",
+                "-t",
+                str(gap),
+                "-i",
+                "anullsrc=r=48000:cl=stereo",
+                "-c:a",
+                "pcm_s16le",
+                str(gap_wav),
+            ],
             check=True,
         )
         concat_parts = []
@@ -73,7 +99,21 @@ def main():
                 check=True,
             )
             subprocess.run(
-                ["ffmpeg", "-v", "error", "-y", "-i", str(aiff), "-ac", "2", "-ar", "48000", "-c:a", "pcm_s16le", str(wav)],
+                [
+                    "ffmpeg",
+                    "-v",
+                    "error",
+                    "-y",
+                    "-i",
+                    str(aiff),
+                    "-ac",
+                    "2",
+                    "-ar",
+                    "48000",
+                    "-c:a",
+                    "pcm_s16le",
+                    str(wav),
+                ],
                 check=True,
             )
             dur = wav_duration(wav)
@@ -105,7 +145,21 @@ def main():
         lst.write_text("".join(f"file '{w}'\n" for w in concat_parts))
         scratch_wav = out_dir / "scratch.wav"
         subprocess.run(
-            ["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(scratch_wav)],
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-y",
+                "-f",
+                "concat",
+                "-safe",
+                "0",
+                "-i",
+                str(lst),
+                "-c",
+                "copy",
+                str(scratch_wav),
+            ],
             check=True,
         )
 
@@ -114,12 +168,27 @@ def main():
         scratch_mkv = out_dir / "scratch.mkv"
         subprocess.run(
             [
-                "ffmpeg", "-v", "error", "-y",
-                "-framerate", "30", "-loop", "1", "-i", str(still),
-                "-i", str(scratch_wav),
+                "ffmpeg",
+                "-v",
+                "error",
+                "-y",
+                "-framerate",
+                "30",
+                "-loop",
+                "1",
+                "-i",
+                str(still),
+                "-i",
+                str(scratch_wav),
                 "-shortest",
-                "-c:v", "libx264", "-tune", "stillimage", "-pix_fmt", "yuv420p",
-                "-c:a", "copy",
+                "-c:v",
+                "libx264",
+                "-tune",
+                "stillimage",
+                "-pix_fmt",
+                "yuv420p",
+                "-c:a",
+                "copy",
                 str(scratch_mkv),
             ],
             check=True,
@@ -138,7 +207,9 @@ def main():
             indent=2,
         )
     )
-    print(f"{rec_path}  ({clock:.1f}s, {len(paras)} paragraphs, voice={a.voice}@{rate}wpm)")
+    print(
+        f"{rec_path}  ({clock:.1f}s, {len(paras)} paragraphs, voice={a.voice}@{rate}wpm)"
+    )
     print(map_file)
 
 

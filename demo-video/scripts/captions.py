@@ -16,6 +16,7 @@ import subprocess
 from pathlib import Path
 
 import align
+
 LINE = 42  # characters per caption line; two lines per caption
 MIN_SHOW = 1.0  # seconds a caption stays up, at least
 END_PAD = 0.3  # a caption stays this long after its last word, if there is time
@@ -99,7 +100,9 @@ def timed(text, heard, take_in, start, voice, keeps=None):
     n = len(words)
     t0 = [None] * n
     t1 = [None] * n
-    to_rel = (lambda t: align.remap_time(t, keeps)) if keeps else (lambda t: t - take_in)
+    to_rel = (
+        (lambda t: align.remap_time(t, keeps)) if keeps else (lambda t: t - take_in)
+    )
     if heard:
         sm = difflib.SequenceMatcher(
             None, [norm(w) for w in words], [norm(h[2]) for h in heard], autojunk=False

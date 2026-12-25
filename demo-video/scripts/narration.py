@@ -34,6 +34,7 @@ from pathlib import Path
 import align as ctc_align
 import beatsheet
 import second_opinion
+
 ROOT = Path.cwd()  # the project folder; main() sets it
 OUT = ROOT / "narration"
 
@@ -454,7 +455,20 @@ def main():
         align_wav = OUT / "align.wav"
         try:
             subprocess.run(
-                ["ffmpeg", "-v", "error", "-y", "-i", str(recording), "-vn", "-ac", "1", "-ar", str(ctc_align.SR), str(align_wav)],
+                [
+                    "ffmpeg",
+                    "-v",
+                    "error",
+                    "-y",
+                    "-i",
+                    str(recording),
+                    "-vn",
+                    "-ac",
+                    "1",
+                    "-ar",
+                    str(ctc_align.SR),
+                    str(align_wav),
+                ],
                 check=True,
             )
             jobs = [
@@ -484,16 +498,33 @@ def main():
         so_jobs = [
             {"id": pid, "in": r["in"], "out": r["out"]}
             for pid, r in result.items()
-            if second_opinion.needs_second_opinion(r, script[pid], sentences, norm_words)
+            if second_opinion.needs_second_opinion(
+                r, script[pid], sentences, norm_words
+            )
         ]
         if so_jobs:
             so_wav = OUT / "so.wav"
             try:
                 subprocess.run(
-                    ["ffmpeg", "-v", "error", "-y", "-i", str(recording), "-vn", "-ac", "1", "-ar", "16000", str(so_wav)],
+                    [
+                        "ffmpeg",
+                        "-v",
+                        "error",
+                        "-y",
+                        "-i",
+                        str(recording),
+                        "-vn",
+                        "-ac",
+                        "1",
+                        "-ar",
+                        "16000",
+                        str(so_wav),
+                    ],
                     check=True,
                 )
-                opinions = second_opinion.transcribe_with_venv(so_wav, so_jobs, S["parakeet_model"])
+                opinions = second_opinion.transcribe_with_venv(
+                    so_wav, so_jobs, S["parakeet_model"]
+                )
                 for pid, txt in opinions.items():
                     if txt:
                         result[pid]["second_opinion"] = txt
@@ -543,6 +574,7 @@ def main():
     if aligned_count:
         print(f"ctc-align: {aligned_count}/{len(result)} paragraphs timed")
     print(f"\n{OUT / 'map.json'}")
+
 
 if __name__ == "__main__":
     main()

@@ -26,7 +26,12 @@ def test_needs_second_opinion():
     )
     # ADDED sentence -> flagged
     assert second_opinion.needs_second_opinion(
-        {"score": 0.95, "cover": 0.95, "dropped": [], "added": ["Extra ad-lib sentence here."]},
+        {
+            "score": 0.95,
+            "cover": 0.95,
+            "dropped": [],
+            "added": ["Extra ad-lib sentence here."],
+        },
         "This is a clean paragraph with plenty of content words.",
         narration.sentences,
         narration.norm_words,
