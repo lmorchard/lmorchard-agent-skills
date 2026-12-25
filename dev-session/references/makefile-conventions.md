@@ -37,6 +37,30 @@ If you run a multi-flag invocation more than twice in a session, suggest a targe
 
 Bad targets: aliases for one-word commands that already work (`make ls`), one-off scripts, anything project-specific that hides the actual command being run.
 
+## Fix-it-up targets and exit codes
+
+A fix-it-up target such as `make format` must not inherit the linter's gate semantics. Many linters exit non-zero when findings remain, even after a successful autofix. In a multi-line recipe, Make stops at that non-zero status and never runs the rest:
+
+```makefile
+format:
+	$(RUFF) check --fix .   # exits non-zero when findings remain ...
+	$(RUFF) format .        # ... so this line never runs
+```
+
+Make the fix-up command continue, with `--exit-zero` where the tool supports it, a `-` prefix on the recipe line, or `|| true`:
+
+```makefile
+format:
+	$(RUFF) check --fix --exit-zero .
+	$(RUFF) format .
+```
+
+The gate target should propagate non-zero. That is how `make lint` and `make check` report failure. Keep the gate's command free of `--exit-zero`, `-` prefixes, and `|| true`.
+
+Run autofixes before the formatter. Fixes that delete imports or rewrite annotations can leave files needing reformatting, so a formatter last avoids a `make format` that still fails `make lint`.
+
+The same shape applies to `eslint --fix`, `gofmt` or `goimports` pipelines, and `cargo clippy --fix`, not only ruff.
+
 ## Starter Makefile
 
 Minimal scaffold for a new project (adjust per language):
