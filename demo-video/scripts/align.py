@@ -24,7 +24,9 @@ import sys
 import wave
 from pathlib import Path
 
-DEFAULT_VENV = Path(os.environ.get("CTC_VENV", Path.home() / ".cache/demo-video/align-venv"))
+DEFAULT_VENV = Path(
+    os.environ.get("CTC_VENV", Path.home() / ".cache/demo-video/align-venv")
+)
 DEFAULT_MODEL = Path(
     os.environ.get(
         "CTC_MODEL",
@@ -231,7 +233,9 @@ def logprobs(audio, knf, np, sess):
     f = np.stack([fb.get_frame(i) for i in range(nframes)]).astype(np.float32)
     f = (f - f.mean(0, keepdims=True)) / (f.std(0, keepdims=True) + 1e-5)
     x = f.T[None]
-    return sess.run(None, {"audio_signal": x, "length": np.array([x.shape[2]], np.int64)})[0][0]
+    return sess.run(
+        None, {"audio_signal": x, "length": np.array([x.shape[2]], np.int64)}
+    )[0][0]
 
 
 def viterbi(lp, toks, blank_id, np):
@@ -407,7 +411,11 @@ def align_segment(audio, off_t, script_text, heard_words, elide_set, rt):
         if r is None:
             continue
         last = r[1] - HOP
-        end = quiet_after(bands, SR, last, max(last, nxt), off_t, np) if nxt > last else r[1]
+        end = (
+            quiet_after(bands, SR, last, max(last, nxt), off_t, np)
+            if nxt > last
+            else r[1]
+        )
         spans[k] = (starts[k], max(starts[k], min(end, nxt)), r[2])
         nxt = starts[k]
 
@@ -435,11 +443,24 @@ def align_segment(audio, off_t, script_text, heard_words, elide_set, rt):
                 off_t,
             )
             next_start = next(
-                (spans[j][0] for j in range(k + 1, len(items)) if not items[j]["filler"]),
+                (
+                    spans[j][0]
+                    for j in range(k + 1, len(items))
+                    if not items[j]["filler"]
+                ),
                 dur_end,
             )
-            c0 = quietest_between(bands, SR, max(off_t, prev_end - 0.03), max(t0, prev_end), off_t, np)
-            c1 = quietest_between(bands, SR, min(t1, next_start), min(dur_end, next_start + 0.03), off_t, np)
+            c0 = quietest_between(
+                bands, SR, max(off_t, prev_end - 0.03), max(t0, prev_end), off_t, np
+            )
+            c1 = quietest_between(
+                bands,
+                SR,
+                min(t1, next_start),
+                min(dur_end, next_start + 0.03),
+                off_t,
+                np,
+            )
             if c1 > c0 + 0.03:
                 cuts.append([round(c0, 3), round(c1, 3)])
         else:
@@ -467,7 +488,12 @@ def run_jobs(wav_path, jobs, model_dir=DEFAULT_MODEL):
             t1 = min(nframes / sr, float(job["out"]) + 0.1)
             s0, s1 = int(t0 * sr), int(t1 * sr)
             w.setpos(s0)
-            x = np.frombuffer(w.readframes(max(0, s1 - s0)), dtype=np.int16).astype(np.float32) / 32768
+            x = (
+                np.frombuffer(w.readframes(max(0, s1 - s0)), dtype=np.int16).astype(
+                    np.float32
+                )
+                / 32768
+            )
             elide = {norm_tok(e) for e in job.get("elide", []) if norm_tok(e)}
             out[job["id"]] = align_segment(
                 x, t0, job["text"], job.get("words", []), elide, rt
@@ -484,7 +510,13 @@ def align_with_venv(wav_path, jobs, model_dir=DEFAULT_MODEL):
         if py is None:
             raise
         res = subprocess.run(
-            [str(py), str(Path(__file__).resolve()), "--model", str(model_dir), str(wav_path)],
+            [
+                str(py),
+                str(Path(__file__).resolve()),
+                "--model",
+                str(model_dir),
+                str(wav_path),
+            ],
             input=json.dumps(jobs),
             capture_output=True,
             text=True,
@@ -497,7 +529,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("wav", nargs="?")
     ap.add_argument("--model", default=str(DEFAULT_MODEL))
-    ap.add_argument("--check", action="store_true", help="check whether aligner runtime & model exist")
+    ap.add_argument(
+        "--check",
+        action="store_true",
+        help="check whether aligner runtime & model exist",
+    )
     a = ap.parse_args()
     if a.check:
         ok = available(a.model)

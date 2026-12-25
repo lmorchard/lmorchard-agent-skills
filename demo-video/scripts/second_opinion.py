@@ -18,7 +18,9 @@ import sys
 import wave
 from pathlib import Path
 
-DEFAULT_VENV = Path(os.environ.get("CTC_VENV", Path.home() / ".cache/demo-video/align-venv"))
+DEFAULT_VENV = Path(
+    os.environ.get("CTC_VENV", Path.home() / ".cache/demo-video/align-venv")
+)
 DEFAULT_MODEL = Path(
     os.environ.get(
         "PARAKEET_MODEL",
@@ -42,7 +44,12 @@ def model_files(model_dir=DEFAULT_MODEL):
         dec = d / f"decoder{suffix}"
         joiner = d / f"joiner{suffix}"
         if enc.exists() and dec.exists() and joiner.exists():
-            return {"encoder": str(enc), "decoder": str(dec), "joiner": str(joiner), "tokens": str(tokens)}
+            return {
+                "encoder": str(enc),
+                "decoder": str(dec),
+                "joiner": str(joiner),
+                "tokens": str(tokens),
+            }
     return None
 
 
@@ -96,7 +103,12 @@ def run_jobs(wav_path, jobs, model_dir=DEFAULT_MODEL):
             t1 = min(nframes / sr, float(job["out"]) + 0.1)
             s0, s1 = int(t0 * sr), int(t1 * sr)
             w.setpos(s0)
-            x = np.frombuffer(w.readframes(max(0, s1 - s0)), dtype=np.int16).astype(np.float32) / 32768
+            x = (
+                np.frombuffer(w.readframes(max(0, s1 - s0)), dtype=np.int16).astype(
+                    np.float32
+                )
+                / 32768
+            )
             s = rec.create_stream()
             s.accept_waveform(sr, x)
             rec.decode_stream(s)
@@ -112,7 +124,13 @@ def transcribe_with_venv(wav_path, jobs, model_dir=DEFAULT_MODEL):
         if py is None:
             raise
         res = subprocess.run(
-            [str(py), str(Path(__file__).resolve()), "--model", str(model_dir), str(wav_path)],
+            [
+                str(py),
+                str(Path(__file__).resolve()),
+                "--model",
+                str(model_dir),
+                str(wav_path),
+            ],
             input=json.dumps(jobs),
             capture_output=True,
             text=True,
@@ -125,7 +143,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("wav", nargs="?")
     ap.add_argument("--model", default=str(DEFAULT_MODEL))
-    ap.add_argument("--check", action="store_true", help="check whether second-opinion runtime & model exist")
+    ap.add_argument(
+        "--check",
+        action="store_true",
+        help="check whether second-opinion runtime & model exist",
+    )
     a = ap.parse_args()
     if a.check:
         ok = available(a.model)

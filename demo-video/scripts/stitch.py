@@ -33,6 +33,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
 import align
 import beatsheet
 import captions
@@ -42,7 +43,11 @@ CUT_FADE = 0.015
 
 
 def keeps_for(p):
-    return align.keep_spans(p["in"], p["out"], p["cuts"]) if p.get("cuts") else [(p["in"], p["out"])]
+    return (
+        align.keep_spans(p["in"], p["out"], p["cuts"])
+        if p.get("cuts")
+        else [(p["in"], p["out"])]
+    )
 
 
 def keeps_voice_len(keeps):
@@ -60,7 +65,9 @@ def keeps_audio_filter(keeps, voice, total):
     splits = "".join(f"[ak{i}]" for i in range(n))
     parts = [f"[1:a]asplit={n}{splits}"]
     for i, (a, b) in enumerate(keeps):
-        parts.append(f"[ak{i}]atrim=start={a - k_min:.3f}:end={b - k_min:.3f},asetpts=PTS-STARTPTS[as{i}]")
+        parts.append(
+            f"[ak{i}]atrim=start={a - k_min:.3f}:end={b - k_min:.3f},asetpts=PTS-STARTPTS[as{i}]"
+        )
     cur = "[as0]"
     for i in range(1, n):
         d = min(CUT_FADE, (keeps[i][1] - keeps[i][0]) * 0.4)
@@ -83,10 +90,13 @@ def keeps_video_filter(keeps, live):
     ins = []
     for i, (a, b) in enumerate(keeps):
         end = b + (tail_ext if i == n - 1 else 0.0)
-        parts.append(f"[vk{i}]trim=start={a - k_min:.3f}:end={end - k_min:.3f},setpts=PTS-STARTPTS[vs{i}]")
+        parts.append(
+            f"[vk{i}]trim=start={a - k_min:.3f}:end={end - k_min:.3f},setpts=PTS-STARTPTS[vs{i}]"
+        )
         ins.append(f"[vs{i}]")
     parts.append(f"{''.join(ins)}concat=n={n}:v=1:a=0[vk]")
     return ";".join(parts) + ";", "[vk]", ""
+
 
 ROOT = Path.cwd()  # the project folder; main() sets it
 
@@ -241,11 +251,28 @@ def render(seg, dur, ctx, dest):
             fg_args = ["-f", "lavfi", "-i", f"color=c={SLATE}:s={bw}x{bh}:r={fps}"]
             fg_flt = f"[1:v]fps={fps}[fg]"
         elif "image" in seg:
-            fg_args = ["-framerate", str(fps), "-loop", "1", "-i", str(ROOT / seg["image"])]
+            fg_args = [
+                "-framerate",
+                str(fps),
+                "-loop",
+                "1",
+                "-i",
+                str(ROOT / seg["image"]),
+            ]
             fg_flt = f"[1:v]{fit}[fg]"
         elif "freeze_at" in seg:
             still = dest.with_suffix(".png")
-            run(["-ss", str(seg["freeze_at"]), "-i", str(clip_path(seg, theme)), "-frames:v", "1", str(still)])
+            run(
+                [
+                    "-ss",
+                    str(seg["freeze_at"]),
+                    "-i",
+                    str(clip_path(seg, theme)),
+                    "-frames:v",
+                    "1",
+                    str(still),
+                ]
+            )
             fg_args = ["-framerate", str(fps), "-loop", "1", "-i", str(still)]
             fg_flt = f"[1:v]{fit}[fg]"
         else:
@@ -255,43 +282,128 @@ def render(seg, dur, ctx, dest):
             fg_flt = f"[1:v]{pre}{fit},tpad=stop_mode=clone:stop_duration=0.2[fg]"
         ovr_args = []
         if bd.get("frame"):
-            ovr_args = ["-framerate", str(fps), "-loop", "1", "-i", str(ROOT / bd["frame"])]
+            ovr_args = [
+                "-framerate",
+                str(fps),
+                "-loop",
+                "1",
+                "-i",
+                str(ROOT / bd["frame"]),
+            ]
             comp = f"{bg_flt};{fg_flt};[bg][fg]overlay={bx}:{by}:eof_action=repeat[bf];[2:v]format=rgba[ovr];[bf][ovr]overlay=0:0:eof_action=repeat,format=yuv420p[v]"
         else:
             comp = f"{bg_flt};{fg_flt};[bg][fg]overlay={bx}:{by}:eof_action=repeat,format=yuv420p[v]"
-        run([
-            *bg_args, *fg_args, *ovr_args,
-            "-filter_complex", comp,
-            "-map", "[v]", "-an", "-c:v", "libx264", "-crf", "20", "-preset", "veryfast",
-            "-t", f"{dur:.3f}", str(dest),
-        ])
+        run(
+            [
+                *bg_args,
+                *fg_args,
+                *ovr_args,
+                "-filter_complex",
+                comp,
+                "-map",
+                "[v]",
+                "-an",
+                "-c:v",
+                "libx264",
+                "-crf",
+                "20",
+                "-preset",
+                "veryfast",
+                "-t",
+                f"{dur:.3f}",
+                str(dest),
+            ]
+        )
         return
     if seg.get("talking_head") and narr and narr["video"]:
         live = min(dur, narr["live"])  # then freeze, so a shot's end hold is still
         keeps = narr.get("keeps")
         if keeps and len(keeps) > 1:
             vpre, vpad, _ = keeps_video_filter(keeps, live)
-            run([
-                "-ss", f"{narr['in']:.3f}", "-i", str(narr["file"]),
-                "-filter_complex", f"{vpre}{vpad}tpad=stop_mode=clone:stop_duration={dur - live + 0.1:.3f},{vf(fps, w, h)}[v]",
-                "-map", "[v]", "-an", "-c:v", "libx264", "-crf", "20", "-preset", "veryfast",
-                "-t", f"{dur:.3f}", str(dest),
-            ])
+            run(
+                [
+                    "-ss",
+                    f"{narr['in']:.3f}",
+                    "-i",
+                    str(narr["file"]),
+                    "-filter_complex",
+                    f"{vpre}{vpad}tpad=stop_mode=clone:stop_duration={dur - live + 0.1:.3f},{vf(fps, w, h)}[v]",
+                    "-map",
+                    "[v]",
+                    "-an",
+                    "-c:v",
+                    "libx264",
+                    "-crf",
+                    "20",
+                    "-preset",
+                    "veryfast",
+                    "-t",
+                    f"{dur:.3f}",
+                    str(dest),
+                ]
+            )
         else:
             pre = f"trim=duration={live:.3f},tpad=stop_mode=clone:stop_duration={dur - live + 0.1:.3f},"
-            run(["-ss", f"{narr['in']:.3f}", "-i", str(narr["file"]), *enc(fps, w, h, dur, pre), str(dest)])
+            run(
+                [
+                    "-ss",
+                    f"{narr['in']:.3f}",
+                    "-i",
+                    str(narr["file"]),
+                    *enc(fps, w, h, dur, pre),
+                    str(dest),
+                ]
+            )
     elif "placeholder" in seg or seg.get("talking_head"):
-        run(["-f", "lavfi", "-i", f"color=c={SLATE}:s={w}x{h}:r={fps}", *enc(fps, w, h, dur), str(dest)])
+        run(
+            [
+                "-f",
+                "lavfi",
+                "-i",
+                f"color=c={SLATE}:s={w}x{h}:r={fps}",
+                *enc(fps, w, h, dur),
+                str(dest),
+            ]
+        )
     elif "image" in seg:
-        run(["-loop", "1", "-i", str(ROOT / seg["image"]), *enc(fps, w, h, dur), str(dest)])
+        run(
+            [
+                "-loop",
+                "1",
+                "-i",
+                str(ROOT / seg["image"]),
+                *enc(fps, w, h, dur),
+                str(dest),
+            ]
+        )
     elif "freeze_at" in seg:
         still = dest.with_suffix(".png")
-        run(["-ss", str(seg["freeze_at"]), "-i", str(clip_path(seg, theme)), "-frames:v", "1", str(still)])
+        run(
+            [
+                "-ss",
+                str(seg["freeze_at"]),
+                "-i",
+                str(clip_path(seg, theme)),
+                "-frames:v",
+                "1",
+                str(still),
+            ]
+        )
         run(["-loop", "1", "-i", str(still), *enc(fps, w, h, dur), str(dest)])
     else:
         speed = seg.get("speed", 1)
         pre = f"setpts=PTS/{speed}," if speed != 1 else ""
-        run(["-ss", str(seg["in"]), "-i", str(clip_path(seg, theme)), *enc(fps, w, h, dur, pre), str(dest)])
+        run(
+            [
+                "-ss",
+                str(seg["in"]),
+                "-i",
+                str(clip_path(seg, theme)),
+                *enc(fps, w, h, dur, pre),
+                str(dest),
+            ]
+        )
+
 
 def circle_mask(size, dest):
     r = size / 2
@@ -539,7 +651,9 @@ def main():
         "--no-narration", action="store_true", help="ignore narration/map.json"
     )
     ap.add_argument(
-        "--scratch", action="store_true", help="use narration/scratch-map.json (TTS stand-in)"
+        "--scratch",
+        action="store_true",
+        help="use narration/scratch-map.json (TTS stand-in)",
     )
     a = ap.parse_args()
     fps, (w, h) = takes["fps"], takes["resolution"]
@@ -548,7 +662,9 @@ def main():
         sys.exit(f"no beat {a.beat}")
 
     nmap, rec, rec_video = {}, None, False
-    map_file = ROOT / ("narration/scratch-map.json" if a.scratch else "narration/map.json")
+    map_file = ROOT / (
+        "narration/scratch-map.json" if a.scratch else "narration/map.json"
+    )
     if map_file.exists() and not a.no_narration:
         m = json.loads(map_file.read_text())
         nmap, rec = m["paragraphs"], (ROOT / m["recording"])
@@ -639,7 +755,11 @@ def main():
                     - len(shot_parts) * (shot.get("crossfade") or 0)
                 )
                 bd = takes.get("backdrop")
-                use_bd = bd if (bd and shot.get("backdrop", shot["slot_type"] != "title")) else None
+                use_bd = (
+                    bd
+                    if (bd and shot.get("backdrop", shot["slot_type"] != "title"))
+                    else None
+                )
                 ctx = {
                     "fps": fps,
                     "w": w,
@@ -688,7 +808,9 @@ def main():
                     total - voice >= pip_cfg["dip_min"] or not shot.get("crossfade")
                 )
                 if p:
-                    clip_span = (keeps[-1][1] - keeps[0][0]) + max(0.0, (total - voice) if (pip and not dip) else 0.0)
+                    clip_span = (keeps[-1][1] - keeps[0][0]) + max(
+                        0.0, (total - voice) if (pip and not dip) else 0.0
+                    )
                     args += [
                         "-ss",
                         f"{keeps[0][0]:.3f}",
@@ -732,9 +854,21 @@ def main():
                             "-i",
                             str(ROOT / pip_cfg["ring"]),
                         ]
-                    corner = g["segments"][0].get("pip_corner") or shot.get("pip_corner") or pip_cfg.get("corner", "br")
+                    corner = (
+                        g["segments"][0].get("pip_corner")
+                        or shot.get("pip_corner")
+                        or pip_cfg.get("corner", "br")
+                    )
                     vfilter = pip_filter(
-                        pip_cfg, voice, total, gi == 0, gi == len(gs) - 1, dip, prev_dip, corner, keeps=keeps
+                        pip_cfg,
+                        voice,
+                        total,
+                        gi == 0,
+                        gi == len(gs) - 1,
+                        dip,
+                        prev_dip,
+                        corner,
+                        keeps=keeps,
                     )
                     prev_dip = dip
                 else:

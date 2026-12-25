@@ -453,7 +453,9 @@ def test_bare_hash_dropped_when_repo_hash_pattern_resolves_repo():
     # "PR Mozilla-Ocho/ichabod-evals #597" resolves the repo for a bare #597.
     prompts = ["PR Mozilla-Ocho/ichabod-evals #597 is merged."]
     refs = sd.extract_refs([], prompts, default_repo="Mozilla-Ocho/fx4a")
-    assert ("issue", "Mozilla-Ocho/fx4a", 597) not in {(r.kind, r.repo, r.number) for r in refs}
+    assert ("issue", "Mozilla-Ocho/fx4a", 597) not in {
+        (r.kind, r.repo, r.number) for r in refs
+    }
 
 
 def test_dedupe_prefers_pr_link_over_prose():

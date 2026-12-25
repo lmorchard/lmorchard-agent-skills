@@ -61,7 +61,7 @@ def build(root):
                 f'<header class="card-head">'
                 f'<span class="pid">{pid}</span>'
                 f'<span class="badge bad">MISSING</span>'
-                f'</header>'
+                f"</header>"
                 f'<div class="cols">'
                 f'<div><div class="label">Script (beats.md)</div><p class="script">{html.escape(p["text"])}</p></div>'
                 f'<div><div class="label">Heard</div><p class="heard dim">No words matched this paragraph.</p></div>'
@@ -98,7 +98,9 @@ def build(root):
 
         notes = []
         for t in dropped:
-            notes.append(f'<div class="note bad"><b>DROPPED:</b> {html.escape(t)}</div>')
+            notes.append(
+                f'<div class="note bad"><b>DROPPED:</b> {html.escape(t)}</div>'
+            )
         for t in added:
             notes.append(f'<div class="note warn"><b>ADDED:</b> {html.escape(t)}</div>')
 
@@ -110,7 +112,7 @@ def build(root):
             f'<span class="pid">{pid}</span>'
             f'<span class="times">{t_in:.2f}s &rarr; {t_out:.2f}s ({dur:.1f}s)</span>'
             f'<span class="scores">score {score:.2f} &middot; cover {cover:.2f}</span>'
-            f'{"".join(badges)}'
+            f"{''.join(badges)}"
             f"</div>"
             f'<div class="actions">'
             f'<button class="btn play" data-pad="0" type="button">&#9654; Play cut</button>'
@@ -121,7 +123,7 @@ def build(root):
             f'<div><div class="label">Script (beats.md)</div><p class="script">{html.escape(p["text"])}</p></div>'
             f'<div><div class="label">Heard ({takes} take{"s" if takes != 1 else ""})</div><p class="heard">{html.escape(r.get("heard", ""))}</p></div>'
             f"</div>"
-            f'{"".join(notes)}'
+            f"{''.join(notes)}"
             f"</article>"
         )
 
@@ -229,7 +231,9 @@ def make_handler(root):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--project", default=".", help="project folder (default: cwd)")
-    ap.add_argument("--port", type=int, default=0, help="HTTP port (default: ephemeral)")
+    ap.add_argument(
+        "--port", type=int, default=0, help="HTTP port (default: ephemeral)"
+    )
     ap.add_argument("--no-open", action="store_true", help="do not open browser")
     ap.add_argument(
         "--write-only",

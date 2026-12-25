@@ -567,7 +567,9 @@ def _distinct(values) -> list[str]:
 
 
 _GH_URL_RE = re.compile(r"https?://github\.com/([\w.-]+/[\w.-]+)/(pull|issues)/(\d+)")
-_REPO_REF_RE = re.compile(r"([\w.-]+/[\w.-]+)\s+(?:PR|issue|pull|issues?)?\s*#(\d+)\b", re.IGNORECASE)
+_REPO_REF_RE = re.compile(
+    r"([\w.-]+/[\w.-]+)\s+(?:PR|issue|pull|issues?)?\s*#(\d+)\b", re.IGNORECASE
+)
 
 
 def _prose_texts(records: list[dict], prompts: list[str]):
