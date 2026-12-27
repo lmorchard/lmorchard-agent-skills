@@ -60,6 +60,14 @@ These six skills adapt Lauren Tan's pstack. Each skill records its upstream sour
 revision, and MIT license. They are standalone capabilities and do not start
 `dev-session` or ghflow delivery.
 
+### spike
+
+Settle an ambiguous design question with working code. Build two or three throwaway
+implementations in isolated worktrees, compare the real diffs and blockers, post a
+recommendation on the issue, then delete the spikes.
+
+[Skill instructions](spike/SKILL.md)
+
 ### go-cli-builder
 
 Build production-ready Go command-line tools following established patterns with Cobra CLI framework, Viper configuration, SQLite database, and automated GitHub Actions workflows.
