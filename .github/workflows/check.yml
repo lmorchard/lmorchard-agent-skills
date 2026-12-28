@@ -13,4 +13,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
+      # The scaffold test builds a freshly scaffolded Go project. Without a
+      # toolchain it would skip, which is exactly the bug class it guards.
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version: stable
       - run: make check
+        env:
+          SCAFFOLD_TEST_GO: "1"

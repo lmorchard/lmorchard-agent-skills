@@ -48,9 +48,19 @@ python scripts/scaffold_project.py my-cli-tool --no-database
 # With template support for generating output
 python scripts/scaffold_project.py my-cli-tool --templates
 
+# Set the module path from a GitHub owner, so the project builds unedited
+python scripts/scaffold_project.py my-cli-tool --owner lmorchard
+
+# Or give the full module path
+python scripts/scaffold_project.py my-cli-tool --module example.com/tools/my-cli
+
 # Combining options
-python scripts/scaffold_project.py my-cli-tool --no-database --templates
+python scripts/scaffold_project.py my-cli-tool --no-database --templates --owner lmorchard
 ```
+
+`--owner` fills the module path in `go.mod` and every import, and the
+commented Docker tags in the release workflows. Without it, the scaffold
+writes `github.com/yourusername/<name>` and says so in its next steps.
 
 **Project Options:**
 
@@ -79,11 +89,15 @@ Optional additions:
 - Template system (`internal/templates/`, `cmd/init.go`) - if templates enabled
 
 **Next steps after scaffolding:**
-1. Update `go.mod` with the actual module name
+1. If no `--owner` or `--module` was given, update `go.mod` with the actual module name
 2. Customize the example config file
 3. If using database: Define initial schema in `internal/database/schema.sql`
-4. Run `make setup` to install development tools
-5. Run `go mod tidy` to download dependencies
+4. Implement the `validate-auth` body: the stub prints a placeholder and exits 0
+5. Run `make setup` to install development tools
+6. Run `go mod tidy` to download dependencies
+
+Every scaffold ships `cmd/validate_auth.go`, the family-wide cheap auth probe:
+one line on stdout, non-zero when credentials fail.
 
 ### Adding Commands to Existing Projects
 
@@ -506,7 +520,7 @@ All templates are in `assets/templates/`:
 
 After scaffolding, projects typically need:
 
-1. **Module name update**: Change `github.com/yourusername/project` in `go.mod` to actual path
+1. **Module name**: Scaffold with `--owner` or `--module` to avoid this step entirely; otherwise change `github.com/yourusername/project` in `go.mod`
 2. **Additional dependencies**: Add with `go get` and run `go mod tidy`
 3. **Custom schema**: Define tables in `internal/database/schema.sql`
 4. **Domain packages**: Create packages in `internal/` for business logic

@@ -4,8 +4,9 @@ import (
 	"fmt"
 	"os"
 
-	"{{MODULE_NAME}}/internal/templates"
 	"github.com/spf13/cobra"
+
+	"{{MODULE_NAME}}/internal/templates"
 )
 
 const defaultConfigContent = `# Configuration file for {{PROJECT_NAME}}

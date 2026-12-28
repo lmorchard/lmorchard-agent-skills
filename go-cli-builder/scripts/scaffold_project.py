@@ -69,7 +69,12 @@ def copy_template(template_name, dest_path, replacements=None, modify_content=No
 
 
 def scaffold_project(
-    project_name, output_dir=".", include_database=True, include_templates=False
+    project_name,
+    output_dir=".",
+    include_database=True,
+    include_templates=False,
+    module_name=None,
+    owner=None,
 ):
     """Scaffold a complete Go CLI project."""
     # Create project directory
@@ -84,10 +89,20 @@ def scaffold_project(
     print(f"   Database support: {'Yes' if include_database else 'No'}")
     print(f"   Template support: {'Yes' if include_templates else 'No'}\n")
 
-    # Prepare replacements
+    # Prepare replacements.
+    #
+    # MODULE_NAME is substituted into go.mod and every import path, so a wrong
+    # value leaves a project that only builds after hand edits. Derive it from
+    # --module when given, else from --owner, and fall back to the historical
+    # placeholder only when the caller supplies neither.
+    if module_name is None:
+        module_name = f"github.com/{owner or 'yourusername'}/{project_name}"
+    docker_owner = (owner or "yourusername").lower()
+
     replacements = {
         "PROJECT_NAME": project_name,
-        "MODULE_NAME": f"github.com/yourusername/{project_name}",  # User should update this
+        "MODULE_NAME": module_name,
+        "DOCKER_OWNER": docker_owner,
         "YEAR": str(datetime.now().year),
     }
 
@@ -189,6 +204,13 @@ def scaffold_project(
     copy_template(
         "constants.go.template", project_path / "cmd" / "constants.go", replacements
     )
+    # The validate-auth subcommand is a family contract for the *-to-markdown
+    # tools; shipping the stub means a new tool starts with the surface present.
+    copy_template(
+        "validate_auth.go.template",
+        project_path / "cmd" / "validate_auth.go",
+        replacements,
+    )
 
     # config.go - conditionally include Database field
     copy_template(
@@ -251,7 +273,13 @@ def scaffold_project(
     print(f"\n✅ Project '{project_name}' scaffolded successfully!\n")
     print("Next steps:")
     print(f"1. cd {project_name}")
-    print("2. Update go.mod with your actual module name")
+    if "yourusername" in module_name:
+        print(
+            "2. Update go.mod with your actual module name "
+            "(or re-run with --owner/--module)"
+        )
+    else:
+        print(f"2. Module path is {module_name}")
     print(
         "3. Update GitHub Actions workflows with your Docker Hub username (if needed)"
     )
@@ -274,6 +302,17 @@ def main():
         action="store_true",
         help="Include template support (for generating formatted output)",
     )
+    parser.add_argument(
+        "--module",
+        help="Full Go module path, e.g. github.com/owner/repo (wins over --owner)",
+    )
+    parser.add_argument(
+        "--owner",
+        help=(
+            "GitHub owner used for the module path and the commented Docker "
+            "tags, e.g. lmorchard"
+        ),
+    )
 
     args = parser.parse_args()
     scaffold_project(
@@ -281,6 +320,8 @@ def main():
         args.path,
         include_database=not args.no_database,
         include_templates=args.templates,
+        module_name=args.module,
+        owner=args.owner,
     )
 
 

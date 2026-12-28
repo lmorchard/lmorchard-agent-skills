@@ -1,0 +1,29 @@
+package cmd
+
+import (
+	"fmt"
+
+	"github.com/spf13/cobra"
+)
+
+// validateAuthCmd is the family auth-probe contract: one cheap call that says
+// whether the configured credentials work, printing a single line and exiting
+// non-zero when they do not. Orchestrators call it before any real work.
+//
+// Replace the body with the tool's own probe, for example a whoami request.
+var validateAuthCmd = &cobra.Command{
+	Use:   "validate-auth",
+	Short: "Check that configured credentials work",
+	Long: `Check that the configured credentials work, without doing real work.
+
+Prints a single line to stdout. Exits non-zero when the credentials are
+missing or rejected.`,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		fmt.Println("{{PROJECT_NAME}}: validate-auth not implemented yet")
+		return nil
+	},
+}
+
+func init() {
+	rootCmd.AddCommand(validateAuthCmd)
+}
