@@ -122,5 +122,5 @@ jobs:
   #         context: .
   #         push: true
   #         tags: |
-  #           yourusername/{{PROJECT_NAME}}:${{ steps.version.outputs.VERSION }}
-  #           yourusername/{{PROJECT_NAME}}:latest
+  #           {{DOCKER_OWNER}}/{{PROJECT_NAME}}:${{ steps.version.outputs.VERSION }}
+  #           {{DOCKER_OWNER}}/{{PROJECT_NAME}}:latest

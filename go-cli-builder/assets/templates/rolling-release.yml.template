@@ -132,4 +132,4 @@ jobs:
   #       with:
   #         context: .
   #         push: true
-  #         tags: yourusername/{{PROJECT_NAME}}:latest
+  #         tags: {{DOCKER_OWNER}}/{{PROJECT_NAME}}:latest
